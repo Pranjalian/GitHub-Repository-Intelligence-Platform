@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { primaryLanguage, programmingShare } from './primaryLanguage'
+import { primaryLanguage, programmingShare, sharesWithinGroup, splitLanguages } from './primaryLanguage'
 
 const lang = (name: string, sharePercent: number | string | null) => ({ name, sharePercent })
 
@@ -44,5 +44,34 @@ describe('programmingShare', () => {
     expect(programmingShare(docs, docs[0])).toBe(70)
     const noShare = [lang('Java', null), lang('CSS', 90)]
     expect(programmingShare(noShare, noShare[0])).toBeNull()
+  })
+})
+
+describe('splitLanguages and sharesWithinGroup', () => {
+  const petclinic = [
+    lang('CSS', 54.4),
+    lang('HTML', 3.7),
+    lang('Java', 27.4),
+    lang('Properties', 3.9),
+    lang('SQL', 3.6),
+    lang('XML', 3.4),
+  ]
+
+  it('splits programming languages from styles, markup and data', () => {
+    const { programming, other } = splitLanguages(petclinic)
+    expect(programming.map((t) => t.name)).toEqual(['Java', 'SQL'])
+    expect(other.map((t) => t.name)).toEqual(['CSS', 'HTML', 'Properties', 'XML'])
+  })
+
+  it('gives each group shares that add up to 100 on their own', () => {
+    const { programming, other } = splitLanguages(petclinic)
+    expect(Object.fromEntries(sharesWithinGroup(programming))).toEqual({ Java: 88.4, SQL: 11.6 })
+    expect(sharesWithinGroup(other).get('CSS')).toBe(83.2)
+  })
+
+  it('skips languages without a share and returns nothing when no share is measurable', () => {
+    expect([...sharesWithinGroup([lang('Java', null), lang('SQL', 10)])]).toEqual([['SQL', 100]])
+    expect(sharesWithinGroup([lang('Java', null)]).size).toBe(0)
+    expect(sharesWithinGroup([]).size).toBe(0)
   })
 })

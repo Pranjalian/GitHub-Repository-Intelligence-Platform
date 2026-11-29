@@ -3,6 +3,7 @@ import ConfidenceBadge from '../ui/ConfidenceBadge'
 import { SegmentedBar, chartColor } from '../ui/Charts'
 import { Accordion } from '../ui/Controls'
 import { Card } from '../ui/Layout'
+import { sharesWithinGroup, splitLanguages } from '../../lib/primaryLanguage'
 
 const kindOrder: [TechnologyKind, string][] = [
   ['LANGUAGE', 'Languages'],
@@ -34,6 +35,7 @@ function EvidenceList({ technology }: { technology: Technology }) {
 }
 
 export default function TechStack({ technologies }: { technologies: Technology[] }) {
+  const sections = buildSections(technologies)
   if (technologies.length === 0) {
     return (
       <Card icon="dependencies" title="Technology Stack & Evidence">
@@ -46,37 +48,34 @@ export default function TechStack({ technologies }: { technologies: Technology[]
   return (
     <Card icon="dependencies" title="Technology Stack & Evidence" meta="Grouped by kind · deterministic rule matches">
       <div role="region" aria-label="Technology stack" className="space-y-5">
-        {kindOrder.map(([kind, title]) => {
-          const items = technologies.filter((technology) => technology.kind === kind)
-          if (items.length === 0) {
-            return null
-          }
-          const shares = kind === 'LANGUAGE' ? items.filter((t) => t.sharePercent != null) : []
+        {sections.map((section) => {
+          const shares = section.items.filter((t) => section.shares.has(t.name))
           return (
-            <div key={kind} className="space-y-2">
-              <h3 className="font-mono text-label-sm uppercase tracking-wider text-muted">{title}</h3>
+            <div key={section.key} className="space-y-2">
+              <h3 className="font-mono text-label-sm uppercase tracking-wider text-muted">{section.title}</h3>
               {shares.length > 0 && (
                 <div className="space-y-1">
-                  <SegmentedBar label="Language share" segments={shares.map((t, i) => ({ label: t.name, value: Number(t.sharePercent), color: chartColor(i) }))} />
+                  <SegmentedBar label={section.barLabel} segments={shares.map((t, i) => ({ label: t.name, value: section.shares.get(t.name) ?? 0, color: chartColor(i) }))} />
                   <p className="flex flex-wrap gap-x-3 text-body-sm text-fg-2">
                     {shares.map((t, i) => (
                       <span key={t.name} className="inline-flex items-center gap-1">
                         <span aria-hidden="true" className="size-2 rounded-sm" style={{ background: chartColor(i) }} />
-                        {t.name} {Number(t.sharePercent).toFixed(1)}%
+                        {t.name} {(section.shares.get(t.name) ?? 0).toFixed(1)}%
                       </span>
                     ))}
                   </p>
+                  {section.basis && <p className="text-body-sm text-muted">{section.basis}</p>}
                 </div>
               )}
               <ul className="space-y-1.5">
-                {items.map((technology) => (
+                {section.items.map((technology) => (
                   <li key={`${technology.kind}-${technology.name}`}>
                     <Accordion
                       title={
                         <span className="flex items-baseline gap-2">
                           <span className="font-semibold">{technology.name}</span>
                           {technology.version && <span className="text-fg-2">{technology.version}</span>}
-                          {technology.sharePercent != null && <span className="font-mono text-body-sm text-fg-2">{Number(technology.sharePercent).toFixed(1)}%</span>}
+                          {section.shares.has(technology.name) && <span className="font-mono text-body-sm text-fg-2">{(section.shares.get(technology.name) ?? 0).toFixed(1)}%</span>}
                         </span>
                       }
                       right={<ConfidenceBadge confidence={technology.confidence} />}
@@ -92,4 +91,50 @@ export default function TechStack({ technologies }: { technologies: Technology[]
       </div>
     </Card>
   )
+}
+
+interface Section {
+  key: string
+  title: string
+  items: Technology[]
+  /** Share of each item within this section only (percent, adds up to 100). Empty for kinds without a share. */
+  shares: Map<string, number>
+  barLabel: string
+  basis?: string
+}
+
+/**
+ * Sections to show. Languages are split in two so that the shares mean one thing each: programming languages
+ * among themselves, and styles, markup and data among themselves (the detector counts bytes of all of them
+ * together, which made a large stylesheet look like the main language).
+ */
+function buildSections(technologies: Technology[]): Section[] {
+  return kindOrder.flatMap(([kind, title]): Section[] => {
+    const items = technologies.filter((technology) => technology.kind === kind)
+    if (items.length === 0) return []
+    if (kind !== 'LANGUAGE') return [{ key: kind, title, items, shares: new Map(), barLabel: '' }]
+    const { programming, other } = splitLanguages(items)
+    const sections: Section[] = []
+    if (programming.length > 0) {
+      sections.push({
+        key: 'LANGUAGE-programming',
+        title: 'Programming languages',
+        items: programming,
+        shares: sharesWithinGroup(programming),
+        barLabel: 'Programming language share',
+        basis: 'Share among programming languages only.',
+      })
+    }
+    if (other.length > 0) {
+      sections.push({
+        key: 'LANGUAGE-other',
+        title: 'Styles, markup and data',
+        items: other,
+        shares: sharesWithinGroup(other),
+        barLabel: 'Styles, markup and data share',
+        basis: 'Share among these file types only, not of the whole repository.',
+      })
+    }
+    return sections
+  })
 }

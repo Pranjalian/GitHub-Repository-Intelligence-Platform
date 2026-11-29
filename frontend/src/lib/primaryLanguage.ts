@@ -51,3 +51,21 @@ export function programmingShare<T extends LanguageLike>(languages: T[], chosen:
   const total = languages.filter((t) => !NOT_PROGRAMMING.has(t.name)).reduce((sum, t) => sum + shareOf(t), 0)
   return total > 0 ? Math.round((own * 1000) / total) / 10 : own
 }
+
+/** Programming languages first, then styles, markup, data and prose, each group keeping the input order. */
+export function splitLanguages<T extends LanguageLike>(languages: T[]): { programming: T[]; other: T[] } {
+  return {
+    programming: languages.filter((t) => !NOT_PROGRAMMING.has(t.name)),
+    other: languages.filter((t) => NOT_PROGRAMMING.has(t.name)),
+  }
+}
+
+/**
+ * Each language's share within its own group (percent, one decimal, adds up to about 100), for languages that have a share. A group
+ * whose shares sum to nothing returns no entries.
+ */
+export function sharesWithinGroup<T extends LanguageLike>(group: T[]): Map<string, number> {
+  const measured = group.filter((t) => t.sharePercent != null)
+  const total = measured.reduce((sum, t) => sum + shareOf(t), 0)
+  return new Map(total > 0 ? measured.map((t) => [t.name, Math.round((shareOf(t) * 1000) / total) / 10] as [string, number]) : [])
+}

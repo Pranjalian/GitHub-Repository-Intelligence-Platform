@@ -25,8 +25,11 @@ describe('TechStack', () => {
   ]
   it('groups by kind, shows a language share bar, and expands evidence as plain text', async () => {
     const { container } = renderPage(<TechStack technologies={tech} />)
-    expect(screen.getByRole('img', { name: /Language share: Java 92.4/ })).toBeInTheDocument()
-    expect(screen.getByText('Languages')).toBeInTheDocument()
+    // Java is the only programming language, XML is data: each group adds up to 100% by itself
+    expect(screen.getByRole('img', { name: /Programming language share: Java 100/ })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: /Styles, markup and data share: XML 100/ })).toBeInTheDocument()
+    expect(screen.getByText('Programming languages')).toBeInTheDocument()
+    expect(screen.getByText('Styles, markup and data')).toBeInTheDocument()
     expect(screen.getByText('Frameworks')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /Spring Boot/ }))
     expect(screen.getByText(/pom\.xml:21/)).toBeInTheDocument()
@@ -36,6 +39,36 @@ describe('TechStack', () => {
     expect(container.querySelector('script')).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: /XML/ }))
     expect(screen.getByText(/No file evidence was recorded/)).toBeInTheDocument()
+  })
+})
+
+describe('TechStack language shares (spring-petclinic measured values)', () => {
+  const language = (name: string, sharePercent: number): Technology => ({
+    name,
+    kind: 'LANGUAGE',
+    version: null,
+    confidence: 'LIKELY',
+    sharePercent,
+    detectorId: 'x',
+    evidence: [],
+  })
+
+  it('shows Java 88.4% among programming languages and CSS first among styles, markup and data', () => {
+    const technologies = [
+      language('CSS', 54.4),
+      language('HTML', 3.7),
+      language('Java', 27.4),
+      language('Properties', 3.9),
+      language('SQL', 3.6),
+      language('XML', 3.4),
+    ]
+    renderPage(<TechStack technologies={technologies} />)
+    expect(screen.getByRole('img', { name: /Programming language share: Java 88\.4, SQL 11\.6/ })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: /Styles, markup and data share: CSS 83\.2/ })).toBeInTheDocument()
+    expect(screen.getByText('Share among programming languages only.')).toBeInTheDocument()
+    // the old all-files figures no longer appear next to the languages
+    expect(screen.queryByText(/27\.4%/)).toBeNull()
+    expect(screen.queryByText(/54\.4%/)).toBeNull()
   })
 })
 

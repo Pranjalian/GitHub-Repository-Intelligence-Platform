@@ -86,7 +86,7 @@ public class GenericLanguageDetector implements TechnologyDetector {
 			}
 			BigDecimal sharePercent = BigDecimal.valueOf(share).setScale(1, RoundingMode.HALF_UP);
 			Evidence evidence = new Evidence(null, null,
-					langTotal + " bytes (" + sharePercent + "% of analysed source)");
+					langTotal + " bytes (" + sharePercent + "% of all analysed file bytes)");
 			results.add(new DetectedTechnology(entry.getKey(), TechnologyKind.LANGUAGE, null, Confidence.LIKELY,
 					List.of(evidence), ID, sharePercent));
 		}
