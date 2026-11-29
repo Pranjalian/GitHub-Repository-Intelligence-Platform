@@ -50,16 +50,17 @@ export default function TechStack({ technologies }: { technologies: Technology[]
       <div role="region" aria-label="Technology stack" className="space-y-5">
         {sections.map((section) => {
           const shares = section.items.filter((t) => section.shares.has(t.name))
+          const colorOf = (i: number) => (section.colors ? section.colors[i % section.colors.length] : chartColor(i))
           return (
             <div key={section.key} className="space-y-2">
               <h3 className="font-mono text-label-sm uppercase tracking-wider text-muted">{section.title}</h3>
               {shares.length > 0 && (
                 <div className="space-y-1">
-                  <SegmentedBar label={section.barLabel} segments={shares.map((t, i) => ({ label: t.name, value: section.shares.get(t.name) ?? 0, color: chartColor(i) }))} />
+                  <SegmentedBar label={section.barLabel} segments={shares.map((t, i) => ({ label: t.name, value: section.shares.get(t.name) ?? 0, color: colorOf(i) }))} />
                   <p className="flex flex-wrap gap-x-3 text-body-sm text-fg-2">
                     {shares.map((t, i) => (
                       <span key={t.name} className="inline-flex items-center gap-1">
-                        <span aria-hidden="true" className="size-2 rounded-sm" style={{ background: chartColor(i) }} />
+                        <span aria-hidden="true" className="size-2 rounded-sm" style={{ background: colorOf(i) }} />
                         {t.name} {(section.shares.get(t.name) ?? 0).toFixed(1)}%
                       </span>
                     ))}
@@ -101,7 +102,16 @@ interface Section {
   shares: Map<string, number>
   barLabel: string
   basis?: string
+  /** Segment colours for this section's bar; the shared chart palette when absent. */
+  colors?: string[]
 }
+
+/**
+ * Styles, markup and data get their own colours, in an order where neighbouring segments contrast (amber, purple,
+ * green, orange, sky, slate, indigo). Using the shared palette from its start made this bar look like one indigo
+ * block, because the first language is usually most of it, and repeated the colours of the bar above.
+ */
+const SIDE_GROUP_COLORS = ['#fbbf24', '#a855f7', '#10b981', '#f97316', '#38bdf8', '#94a3b8', '#6366f1']
 
 /**
  * Sections to show. Languages are split in two so that the shares mean one thing each: programming languages
@@ -133,6 +143,7 @@ function buildSections(technologies: Technology[]): Section[] {
         shares: sharesWithinGroup(other),
         barLabel: 'Styles, markup and data share',
         basis: 'Share among these file types only, not of the whole repository.',
+        colors: SIDE_GROUP_COLORS,
       })
     }
     return sections

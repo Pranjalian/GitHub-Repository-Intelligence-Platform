@@ -70,6 +70,17 @@ describe('TechStack language shares (spring-petclinic measured values)', () => {
     expect(screen.queryByText(/27\.4%/)).toBeNull()
     expect(screen.queryByText(/54\.4%/)).toBeNull()
   })
+
+  it('colours the two language bars differently and every segment of the second bar distinctly', () => {
+    const technologies = [language('CSS', 54.4), language('HTML', 3.7), language('Java', 27.4), language('Properties', 3.9), language('SQL', 3.6), language('XML', 3.4)]
+    renderPage(<TechStack technologies={technologies} />)
+    const segmentColours = (name: RegExp) =>
+      Array.from(screen.getByRole('img', { name }).children).map((segment) => (segment as HTMLElement).style.background)
+    const programming = segmentColours(/Programming language share/)
+    const styles = segmentColours(/Styles, markup and data share/)
+    expect(new Set(styles).size).toBe(styles.length)
+    expect(styles).not.toContain(programming[0])
+  })
 })
 
 describe('ReportHeader', () => {
