@@ -1,8 +1,10 @@
 package com.repointelligence.repository.application;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
@@ -35,6 +37,29 @@ final class PrimaryLanguage {
 			.filter(t -> !NOT_PROGRAMMING.contains(name.apply(t)))
 			.max(byShare);
 		return programming.isPresent() ? programming : languages.stream().max(byShare);
+	}
+
+	/**
+	 * The share of the chosen language among programming languages only (percent, one decimal), so a Java project
+	 * with a large stylesheet reads "Java 94%", not "Java 28%". The per-language shares in the technology list stay
+	 * on the all-files basis. When the chosen language is itself not a programming language, or has no share, or
+	 * nothing measurable remains, its own share is returned unchanged.
+	 */
+	static <T> BigDecimal programmingShare(List<T> languages, T chosen, Function<T, String> name,
+			Function<T, BigDecimal> share) {
+		BigDecimal own = share.apply(chosen);
+		if (own == null || NOT_PROGRAMMING.contains(name.apply(chosen))) {
+			return own;
+		}
+		BigDecimal total = languages.stream()
+			.filter(t -> !NOT_PROGRAMMING.contains(name.apply(t)))
+			.map(share)
+			.filter(Objects::nonNull)
+			.reduce(BigDecimal.ZERO, BigDecimal::add);
+		if (total.signum() <= 0) {
+			return own;
+		}
+		return own.multiply(BigDecimal.valueOf(100)).divide(total, 1, RoundingMode.HALF_UP);
 	}
 
 }

@@ -108,10 +108,13 @@ public class RepositorySummaryService {
 			Map<AnalysisCategory, List<ExecutionStatus>> statuses = statusByRun.getOrDefault(run.getId(), Map.of());
 			List<TechnologyFinding> tech = techByRun.getOrDefault(run.getId(), List.of());
 
+			List<TechnologyFinding> languages = tech.stream().filter(t -> t.getKind() == TechnologyKind.LANGUAGE).toList();
 			TechnologyFinding language = PrimaryLanguage
-				.choose(tech.stream().filter(t -> t.getKind() == TechnologyKind.LANGUAGE).toList(),
-						TechnologyFinding::getTechnology, TechnologyFinding::getSharePercent)
+				.choose(languages, TechnologyFinding::getTechnology, TechnologyFinding::getSharePercent)
 				.orElse(null);
+			java.math.BigDecimal languageShare = language == null ? null
+					: PrimaryLanguage.programmingShare(languages, language, TechnologyFinding::getTechnology,
+							TechnologyFinding::getSharePercent);
 			List<String> frameworks = tech.stream()
 				.filter(t -> t.getKind() == TechnologyKind.FRAMEWORK)
 				.sorted(Comparator.comparing((TechnologyFinding t) -> t.getConfidence().ordinal())
@@ -145,7 +148,7 @@ public class RepositorySummaryService {
 			result.put(repositoryId,
 					new RepositorySummaryDTO(run.getSnapshot().getId(), run.getSnapshot().getCommitSha(),
 							language == null ? null : language.getTechnology(),
-							language == null ? null : language.getSharePercent(), frameworks, dependencyCount, bySeverity,
+							languageShare, frameworks, dependencyCount, bySeverity,
 							open, indexStates.getOrDefault(run.getSnapshot().getId(), "NOT_INDEXED"), run.getStatus(),
 							duration, run.getCompletedAt()));
 		});

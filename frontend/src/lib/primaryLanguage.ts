@@ -38,3 +38,16 @@ export function primaryLanguage<T extends LanguageLike>(languages: T[]): T | und
   const programming = languages.filter((t) => !NOT_PROGRAMMING.has(t.name)).sort(byShareThenName)
   return programming[0] ?? [...languages].sort(byShareThenName)[0]
 }
+
+/**
+ * The chosen language's share among programming languages only (percent, one decimal), so a Java project with a
+ * large stylesheet reads "Java 94%", not "Java 28%". Per-language shares elsewhere stay on the all-files basis.
+ * Unchanged when the chosen language is not a programming language, has no share, or nothing measurable remains.
+ */
+export function programmingShare<T extends LanguageLike>(languages: T[], chosen: T): number | null {
+  if (chosen.sharePercent == null) return null
+  const own = shareOf(chosen)
+  if (NOT_PROGRAMMING.has(chosen.name)) return own
+  const total = languages.filter((t) => !NOT_PROGRAMMING.has(t.name)).reduce((sum, t) => sum + shareOf(t), 0)
+  return total > 0 ? Math.round((own * 1000) / total) / 10 : own
+}

@@ -53,4 +53,31 @@ class PrimaryLanguageTests {
 		assertThat(primary(List.of())).isNull();
 	}
 
+	private static BigDecimal programmingShare(List<Lang> languages, String chosen) {
+		Lang lang = languages.stream().filter(l -> l.name().equals(chosen)).findFirst().orElseThrow();
+		return PrimaryLanguage.programmingShare(languages, lang, Lang::name, Lang::share);
+	}
+
+	@Test
+	void theShareIsRebasedToProgrammingLanguagesOnly() {
+		// spring-petclinic as measured: CSS 54.4, Java 27.5, the rest 18.1 (HTML 6.0 and SQL 12.1 here)
+		List<Lang> petclinic = List.of(lang("CSS", "54.4"), lang("Java", "27.5"), lang("HTML", "6.0"),
+				lang("SQL", "12.1"));
+		// 27.5 / (27.5 + 12.1) = 69.4%
+		assertThat(programmingShare(petclinic, "Java")).isEqualByComparingTo("69.4");
+	}
+
+	@Test
+	void aSoleProgrammingLanguageReadsOneHundredPercent() {
+		assertThat(programmingShare(List.of(lang("Java", "27.5"), lang("CSS", "72.5")), "Java"))
+			.isEqualByComparingTo("100.0");
+	}
+
+	@Test
+	void theShareIsUnchangedForANonProgrammingChoiceOrAMissingShare() {
+		List<Lang> docsOnly = List.of(lang("CSS", "70.0"), lang("Markdown", "30.0"));
+		assertThat(programmingShare(docsOnly, "CSS")).isEqualByComparingTo("70.0");
+		assertThat(programmingShare(List.of(lang("Java", null), lang("CSS", "90.0")), "Java")).isNull();
+	}
+
 }

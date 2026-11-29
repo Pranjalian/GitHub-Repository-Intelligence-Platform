@@ -176,7 +176,8 @@ class RepositorySummaryApiTests {
 		mockMvc.perform(get("/api/v1/repositories/" + repository.getId()))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.summary.primaryLanguage").value("Java"))
-			.andExpect(jsonPath("$.summary.primaryLanguageShare").value(84.5))
+			// HTML (15.5) is not a programming language, so Java is the whole programming share
+			.andExpect(jsonPath("$.summary.primaryLanguageShare").value(100.0))
 			.andExpect(jsonPath("$.summary.frameworks", contains("Spring Boot", "Thymeleaf")))
 			.andExpect(jsonPath("$.summary.dependencyCount").value(1))
 			.andExpect(jsonPath("$.summary.findingsBySeverity.CODE_QUALITY.HIGH").value(1))

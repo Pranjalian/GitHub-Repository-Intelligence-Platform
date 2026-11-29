@@ -1,5 +1,5 @@
 import { useCoverage, useTests } from '../../hooks/queries'
-import { primaryLanguage } from '../../lib/primaryLanguage'
+import { primaryLanguage, programmingShare } from '../../lib/primaryLanguage'
 import type { ConsolidatedReport, ReportSection, Severity } from '../../types/api'
 import { StatCard } from '../ui/Layout'
 
@@ -36,7 +36,9 @@ export function findingTotals(report: ConsolidatedReport): FindingTotals | null 
 export default function SummaryCards({ report, repositoryId, snapshotId }: { report: ConsolidatedReport; repositoryId: string; snapshotId: string }) {
   const tests = useTests(repositoryId, snapshotId)
   const coverage = useCoverage(repositoryId, snapshotId)
-  const language = primaryLanguage(report.technologies.filter((t) => t.kind === 'LANGUAGE'))
+  const languages = report.technologies.filter((t) => t.kind === 'LANGUAGE')
+  const language = primaryLanguage(languages)
+  const languageShare = language ? programmingShare(languages, language) : null
   const framework = report.technologies.find((t) => t.kind === 'FRAMEWORK')
   const build = report.technologies.find((t) => t.kind === 'BUILD_TOOL')
   const summary = report.structure.summary as Record<string, unknown> | null
@@ -51,7 +53,7 @@ export default function SummaryCards({ report, repositoryId, snapshotId }: { rep
     <section aria-label="Summary" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
       <StatCard
         label="Primary stack"
-        value={language ? `${language.name}${language.sharePercent != null ? ` ${Math.round(Number(language.sharePercent))}%` : ''}` : 'Not detected'}
+        value={language ? `${language.name}${languageShare != null ? ` ${Math.round(languageShare)}%` : ''}` : 'Not detected'}
         sub={framework ? `${framework.name}${framework.version ? ` ${framework.version}` : ''}` : 'No framework detected'}
         footer={build ? `Build: ${build.name}${build.version ? ` ${build.version}` : ''}` : undefined}
       />
