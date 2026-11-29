@@ -141,6 +141,49 @@ Open a repository and choose **Impact analysis** (route `/repositories/:id/impac
 - Optional AI (never needed): a change description can be turned into suggested symbols (you confirm one), and **Analyze and summarize with AI** adds a clearly marked summary of the result. The graph result is identical with AI off.
 - Snapshots analysed before MVP 5 have no test references: re-run the analysis with *Force full rescan* to link tests to the code they call (the page says so).
 
+## Try it: example inputs for spring-petclinic
+
+A quick way to exercise search, Q&A and impact analysis after analysing `https://github.com/spring-projects/spring-petclinic` (or the *Try spring-projects/spring-petclinic* link on the Add Repository page). Q&A and the AI summary need AI enabled (see [AI insights](#ai-insights-optional)); search and impact analysis do not.
+
+**Code search** (`/repositories/:id/search`). Click **Index this snapshot** and wait for the index state to finish, then try the **Text** tab:
+
+- `owner pets`
+- `last name` (also matches identifiers such as `findByLastName`)
+- `BindingResult`
+- `cache`
+- `vet specialties`
+- Filters: Language `Java`, then file type `test`.
+
+On the **Symbol** tab (needs an exact identifier, and works right after the analysis, without indexing):
+
+- `OwnerController`
+- `Owner.getPets`
+- `org.springframework.samples.petclinic.owner.OwnerRepository`
+- `PetTypeFormatter`
+- `VetRepository`
+
+**Ask (Q&A)** (`/repositories/:id/qa`, needs an indexed snapshot). Questions the code can answer:
+
+- "How does the application look up owners by last name?"
+- "Which controller handles adding a pet, and what validation applies?"
+- "Where is caching configured and what is cached?"
+- "How are vet specialties stored in the database?"
+
+Two negative tests, which should answer that the evidence is insufficient rather than invent something:
+
+- "Does this application have user authentication?"
+- "How does the app send email notifications?"
+
+Check that every citation points to a real file.
+
+**Impact analysis** (`/repositories/:id/impact`). Pick `OwnerRepository`, `Owner` or `PetTypeRepository` as the symbol, then try these change descriptions:
+
+- "Rename Owner.lastName to surname"
+- "Make telephone optional on Owner"
+- "Change the owner search to be case-insensitive"
+
+Run it without AI first, look at the affected components, endpoints, tests and risk factors, then press **Analyze and summarize with AI** and compare.
+
 ## Authentication (MVP 8)
 
 Off by default. `AUTH_ENABLED=false` keeps the application open (local use only; Docker Compose binds every port to `127.0.0.1`). **Never expose an instance with `AUTH_ENABLED=false`.** For a shared or public deployment set `AUTH_ENABLED=true`: the **backend** then answers `401` to every `/api/**` call without a valid session (the login page is only the interface for that rule). Open paths: `/actuator/health`, `GET /api/v1/auth/session`, `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`.
