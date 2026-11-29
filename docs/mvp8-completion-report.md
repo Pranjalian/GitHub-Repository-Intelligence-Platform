@@ -1,6 +1,6 @@
 # MVP 8 Completion Report: Login (Server-Enforced Authentication)
 
-**Branch:** `mvp8` (created from `main` at `97ebde4`, not from `mvp7`: see section 10). **Status:** steps 8.1 to 8.4 and 8.6 implemented and verified; step 8.5 (Railway and Vercel wiring) is documentation only, because nothing could be deployed from this machine. Not merged, not pushed.
+**Branch:** `mvp8` (created from `main` at `97ebde4`, not from `mvp7`: see section 10). **Status:** steps 8.1 to 8.4 and 8.6 implemented and verified; step 8.5 (Railway and Vercel wiring) is documentation only, because nothing could be deployed from this machine. Not merged, not pushed. *(Update 2026-11-29: the work is on `main` and was deployed to Railway and Vercel; see "Deployment update" in section 8.)*
 
 ## 1. Summary
 
@@ -186,7 +186,7 @@ Commands and results:
 
 | # | Criterion | Status and how it was verified |
 |---|---|---|
-| 1 | With `AUTH_ENABLED=true` every `/api/**` call except the auth endpoints answers 401 without a session, from Railway directly and through Vercel | **Not ticked.** Verified directly against the backend and through a stand-in for nginx, with a list of 9 paths in `AuthIntegrationTests`, 16 endpoints in `AuthHardeningTests` and curl. Not verified from a Railway URL or through Vercel |
+| 1 | With `AUTH_ENABLED=true` every `/api/**` call except the auth endpoints answers 401 without a session, from Railway directly and through Vercel | **Not ticked.** Verified directly against the backend and through a stand-in for nginx, with a list of 9 paths in `AuthIntegrationTests`, 16 endpoints in `AuthHardeningTests` and curl. Not verified from a Railway URL or through Vercel. **Update 2026-11-29:** verified from outside on a real deployment: `/api/v1/repositories` answers 401 directly on the Railway URL and through the Vercel rewrite (Swagger and OpenAPI answer 401 without a session, not 404; a `POST` without `X-XSRF-TOKEN` answers 403) |
 | 2 | With `AUTH_ENABLED=false` nothing changes: previous tests and Docker Compose behave as before | **Not ticked.** All previous tests pass (one pre-existing performance-budget failure, identical on `main`); `AuthDisabledTests` pins open behaviour. Docker Compose could not be run |
 | 3 | Refuses to start with a missing or malformed hash | **Ticked.** `AuthStartupValidatorTests` (missing, blank user, 5 malformed forms, message never contains the value) and a manual start |
 | 4 | `HttpOnly` cookie, new session id per login, CSRF, throttling with `Retry-After`, one generic message | **Ticked.** Real-HTTP tests |
@@ -239,7 +239,13 @@ Manual checks for the developer:
 4. **Railway and Vercel (step 8.5 checks):** from outside, `curl https://<railway>/api/v1/repositories` must be 401, `/actuator/health` 200, `/swagger-ui.html` 404; through Vercel check that `Set-Cookie` arrives host-only, `HttpOnly`, `Secure`, that the `X-XSRF-TOKEN` header and `Retry-After` pass the rewrite, and the rewrite's time limit for AI calls (`docs/deployment-plan.md` 4.3). Nothing about Vercel's behaviour was verified here.
 5. Run `ImpactGraphPerformanceTests` on a quieter machine; on this one it fails on `main` too.
 
-Not done: step 8.5 execution; the optional CI job for the browser check; everything in Appendix C.8.
+Not done: the optional CI job for the browser check; everything in Appendix C.8. (Step 8.5 was executed afterwards, see below.)
+
+**Deployment update (2026-11-27 to 2026-11-29, Railway trial plan and Vercel Hobby).** Step 8.5 was run by the developer, with the checks done from outside and in the browser.
+- **Worked:** `/actuator/health` 200; 401 without a session, directly and through the Vercel rewrite; login throttling (`429` with `Retry-After 900`, then `PT10S` through `AUTH_THROTTLE_WINDOW`); `HttpOnly` / `Secure` / host-only session cookie and the `XSRF-TOKEN` cookie through the rewrite; sign-in, reload and sign-out; a full spring-petclinic analysis; Gemini insights; a clean browser console.
+- **Problems found and fixed** (commits on `main`): the Dockerfile's `--mount=type=cache` was rejected by Railway (dependency layer instead); the Postgres service and the backend were first created in different Railway projects, so `DB_URL` was empty and the app fell back to `localhost` (one project is required); a malformed or missing `AUTH_PASSWORD_HASH` made the fail-closed check stop the app, as designed (paste the hash as printed, no `$$` outside Compose); a stale `GITHUB_TOKEN` gave "GitHub rejected the configured token (HTTP 401)"; the root-owned volume caused `AccessDeniedException` on ingestion, fixed by `backend/docker-entrypoint.sh` (`chown` the workspace, then drop to the non-root user), so `RAILWAY_RUN_UID=0` is not needed.
+- **Trial-plan limits:** 1 GB RAM and 2 vCPU (peak about 430 MB during petclinic), a 500 MB volume; settings in README and `docs/deployment-plan.md`.
+- **Still unverified:** `Retry-After` as seen through Vercel's rewrite, Vercel's time limit for long AI calls, and the Docker Compose stack after the entrypoint change.
 
 ## 9. How to review and merge
 
