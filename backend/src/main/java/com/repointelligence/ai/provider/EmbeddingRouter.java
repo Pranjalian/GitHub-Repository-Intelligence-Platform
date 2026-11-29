@@ -93,7 +93,7 @@ public class EmbeddingRouter {
 	public EmbeddingHealth health(EmbeddingModelService service) {
 		String id = service.getProviderId();
 		Instant now = clock.instant();
-		Instant until = availability.rateLimitedUntil(id);
+		Instant until = availability.rateLimitedUntil(quotaKey(id));
 		if (until != null) {
 			return new EmbeddingHealth(new ProviderHealth(ProviderHealth.Status.RATE_LIMITED,
 					"Rate limit or quota reached; skipped until " + until + ".", now, until), service.embeddingModel(), null);
@@ -121,10 +121,19 @@ public class EmbeddingRouter {
 		return fresh;
 	}
 
+	/**
+	 * Embedding quotas are separate from chat quotas (Gemini lists them as different models with their own
+	 * limits), so a rate limit is remembered under its own key: an embedding 429 must not make chat answers
+	 * "rate limited", and the other way round.
+	 */
+	private static String quotaKey(String providerId) {
+		return providerId + "#embedding";
+	}
+
 	/** Records the outcome of a call: rate limits pause the provider, other failures force a new health check. */
 	public void report(String providerId, EmbeddingResponse response) {
 		if (response.status() == AIStatus.RATE_LIMITED) {
-			availability.markRateLimited(providerId, response.retryAfter());
+			availability.markRateLimited(quotaKey(providerId), response.retryAfter());
 			healthCache.remove(providerId);
 		}
 		else if (!response.isOk()) {

@@ -7,7 +7,7 @@ import { Button, Icon } from '../components/ui'
 import { Notice } from '../components/ui/Layout'
 import { useAIProviders, useAskQuestion, useIndexStatus } from '../hooks/queries'
 import { readPreferredProvider } from '../lib/aiPreference'
-import { isIndexSearchable, type QuestionAnswer } from '../types/api'
+import { isIndexInFlight, isIndexSearchable, type QuestionAnswer } from '../types/api'
 
 const EXAMPLES = ['Where is the owner form validated?', 'Which classes handle HTTP requests?', 'How are database entities mapped?']
 const LIMIT = 2000
@@ -126,7 +126,11 @@ function QAView({ repositoryId, snapshotId, commitSha, repositoryName }: { repos
                 {example}
               </button>
             ))}
-          {!searchable && index.data && <span className="text-body-sm text-muted">Index this snapshot to ask questions.</span>}
+          {!searchable && index.data && (
+            <span className="text-body-sm text-muted">
+              {isIndexInFlight(index.data.status) ? 'Indexing is running. Questions open when it finishes.' : 'Index this snapshot to ask questions.'}
+            </span>
+          )}
         </div>
         {ask.isPending && (
           <p role="status" className="text-body-sm text-muted">

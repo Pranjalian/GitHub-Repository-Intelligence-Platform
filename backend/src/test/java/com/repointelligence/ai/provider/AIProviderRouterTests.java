@@ -183,7 +183,7 @@ class AIProviderRouterTests {
 		return new AIProperties(enabled, defaultProvider, fallbacks, features, providers,
 				new AIProperties.Limits(12000, 1500, 10, 45, 1), new AIProperties.Cache(true, Duration.ofDays(7)),
 				new AIProperties.TokenEstimate(4), new AIProperties.Source(true, 400), Duration.ofSeconds(30), Duration.ofSeconds(60), false, null,
-					new AIProperties.Embedding("ollama", 16, 6000, 250));
+					new AIProperties.Embedding("ollama", 16, 6000, 250, java.time.Duration.ZERO, 3, java.time.Duration.ofSeconds(65)));
 	}
 
 }

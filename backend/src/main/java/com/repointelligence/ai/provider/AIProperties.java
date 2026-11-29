@@ -166,9 +166,16 @@ public record AIProperties(@DefaultValue("false") boolean enabled, @DefaultValue
 	 * @param maxInputChars longest text sent for one chunk; longer chunks are cut (and the cut is reported)
 	 * @param maxBatchesPerIndex provider requests allowed for one index job; the rest stays keyword-only
 	 * (embedding status PARTIAL)
+	 * @param batchInterval pause between two provider requests of one index job, to stay under a per-minute quota
+	 * (zero: no pause)
+	 * @param rateLimitRetries how often one batch is retried after a rate-limit answer (HTTP 429) before the job stops
+	 * @param rateLimitWait how long to wait before such a retry when the provider did not say; a provider-given wait
+	 * longer than twice this value (a daily quota) stops the job instead
 	 */
 	public record Embedding(@DefaultValue("ollama") String provider, @DefaultValue("16") int batchSize,
-			@DefaultValue("6000") int maxInputChars, @DefaultValue("250") int maxBatchesPerIndex) {
+			@DefaultValue("6000") int maxInputChars, @DefaultValue("250") int maxBatchesPerIndex,
+			@DefaultValue("PT0S") Duration batchInterval, @DefaultValue("3") int rateLimitRetries,
+			@DefaultValue("PT65S") Duration rateLimitWait) {
 
 		public Embedding {
 			if (batchSize < 1 || batchSize > 256) {
@@ -179,6 +186,15 @@ public record AIProperties(@DefaultValue("false") boolean enabled, @DefaultValue
 			}
 			if (maxBatchesPerIndex < 0) {
 				throw new IllegalArgumentException("ai.embedding.max-batches-per-index must not be negative");
+			}
+			if (batchInterval == null || batchInterval.isNegative()) {
+				throw new IllegalArgumentException("ai.embedding.batch-interval must not be negative");
+			}
+			if (rateLimitRetries < 0) {
+				throw new IllegalArgumentException("ai.embedding.rate-limit-retries must not be negative");
+			}
+			if (rateLimitWait == null || rateLimitWait.isNegative() || rateLimitWait.isZero()) {
+				throw new IllegalArgumentException("ai.embedding.rate-limit-wait must be positive");
 			}
 		}
 

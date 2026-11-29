@@ -144,6 +144,16 @@ describe('Q&A page', () => {
     expect(screen.getByRole('button', { name: 'Ask' })).toBeDisabled()
   })
 
+  it('while the index job runs, says so and keeps Ask disabled (questions would otherwise compete for the embedding quota)', async () => {
+    stub(indexStatus('INDEXING'), [])
+    renderPage(<QAPage />, route)
+
+    expect(await screen.findByText('Indexing is running. Questions open when it finishes.')).toBeInTheDocument()
+    expect(screen.queryByText('Index this snapshot to ask questions.')).toBeNull()
+    await userEvent.type(screen.getByRole('textbox'), 'Anything?')
+    expect(screen.getByRole('button', { name: 'Ask' })).toBeDisabled()
+  })
+
   it('degraded modes offer Code Search and AI Settings, and example chips fill the question; New conversation clears the thread', async () => {
     const unavailable = answer({ status: 'UNAVAILABLE', aiGenerated: false, answer: null, sources: [], reason: 'AI is disabled.', searchResults: [ownerChunk], provider: null, model: null })
     stub(indexStatus('COMPLETED'), [unavailable], false)

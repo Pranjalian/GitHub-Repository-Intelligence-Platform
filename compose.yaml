@@ -63,6 +63,10 @@ services:
       # Embedding model for semantic search (MVP 4), e.g. nomic-embed-text; separate from the chat model.
       OLLAMA_EMBEDDING_MODEL: ${OLLAMA_EMBEDDING_MODEL:-}
       AI_EMBEDDING_PROVIDER: ${AI_EMBEDDING_PROVIDER:-ollama}
+      # Pacing and 429 retry for embedding calls (hosted free quotas); see .env.example
+      AI_EMBEDDING_BATCH_INTERVAL: ${AI_EMBEDDING_BATCH_INTERVAL:-PT0S}
+      AI_EMBEDDING_RATE_LIMIT_RETRIES: ${AI_EMBEDDING_RATE_LIMIT_RETRIES:-3}
+      AI_EMBEDDING_RATE_LIMIT_WAIT: ${AI_EMBEDDING_RATE_LIMIT_WAIT:-PT65S}
       AI_PROVIDERS_GEMINI_ENABLED: ${AI_PROVIDERS_GEMINI_ENABLED:-false}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_CHAT_MODEL: ${GEMINI_CHAT_MODEL:-}

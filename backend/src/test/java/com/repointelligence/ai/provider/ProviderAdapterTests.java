@@ -78,7 +78,7 @@ class ProviderAdapterTests {
 				new AIProperties.Limits(12000, 1500, 10, timeoutSeconds, maxRetries),
 				new AIProperties.Cache(true, Duration.ofDays(7)), new AIProperties.TokenEstimate(4), new AIProperties.Source(true, 400), Duration.ofSeconds(30),
 				Duration.ofSeconds(60), false, null,
-					new AIProperties.Embedding("ollama", 16, 6000, 250));
+					new AIProperties.Embedding("ollama", 16, 6000, 250, java.time.Duration.ZERO, 3, java.time.Duration.ofSeconds(65)));
 	}
 
 	static AIRequest request(Map<String, Object> schema) {
@@ -313,7 +313,7 @@ class ProviderAdapterTests {
 			AIProperties props = new AIProperties(true, "gemini", List.of(), Map.of(), Map.of("gemini", plain),
 					new AIProperties.Limits(12000, 1500, 10, TIMEOUT, 1), new AIProperties.Cache(true, Duration.ofDays(7)),
 					new AIProperties.TokenEstimate(4), new AIProperties.Source(true, 400), Duration.ofSeconds(30), Duration.ofSeconds(60), false, null,
-					new AIProperties.Embedding("ollama", 16, 6000, 250));
+					new AIProperties.Embedding("ollama", 16, 6000, 250, java.time.Duration.ZERO, 3, java.time.Duration.ofSeconds(65)));
 
 			ProviderHealth health = new GeminiAIModelService(props, CLOCK).health();
 
@@ -328,7 +328,7 @@ class ProviderAdapterTests {
 			AIProperties props = new AIProperties(true, "gemini", List.of(), Map.of(), Map.of("gemini", elsewhere),
 					new AIProperties.Limits(12000, 1500, 10, TIMEOUT, 1), new AIProperties.Cache(true, Duration.ofDays(7)),
 					new AIProperties.TokenEstimate(4), new AIProperties.Source(true, 400), Duration.ofSeconds(30), Duration.ofSeconds(60), false, null,
-					new AIProperties.Embedding("ollama", 16, 6000, 250));
+					new AIProperties.Embedding("ollama", 16, 6000, 250, java.time.Duration.ZERO, 3, java.time.Duration.ofSeconds(65)));
 
 			assertThat(new GeminiAIModelService(props, CLOCK).health().detail()).contains("not in ai.providers.gemini.allowed-hosts");
 		}

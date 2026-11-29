@@ -9,6 +9,8 @@ import com.repointelligence.ai.provider.EmbeddingRouter;
 import com.repointelligence.rag.indexing.ChunkStore;
 import com.repointelligence.rag.indexing.EmbeddingStatus;
 import com.repointelligence.rag.indexing.StoredChunk;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -80,7 +82,12 @@ public class EmbeddingService {
 		int batches = 0;
 		String failure = null;
 		AIStatus failureStatus = null;
-		for (int from = 0; from < missing.size(); from += settings.batchSize()) {
+		int from = 0;
+		int rateLimited = 0;
+		Duration pauseBefore = null;
+		List<StoredChunk> batch = null;
+		List<String> texts = null;
+		while (from < missing.size()) {
 			if (cancelled.getAsBoolean()) {
 				failure = "the index job was stopped";
 				break;
@@ -90,21 +97,42 @@ public class EmbeddingService {
 						+ " embedding calls per index job was reached (ai.embedding.max-batches-per-index)";
 				break;
 			}
-			List<StoredChunk> batch = missing.subList(from, Math.min(missing.size(), from + settings.batchSize()));
-			List<String> texts = new ArrayList<>();
-			for (StoredChunk chunk : batch) {
-				String text = chunk.draft().indexedText();
-				if (text.length() > settings.maxInputChars()) {
-					text = text.substring(0, settings.maxInputChars());
-					truncated++;
+			// A rate-limit retry waits as long as the provider asked; otherwise requests are spaced by the interval.
+			Duration pause = pauseBefore != null ? pauseBefore : batches > 0 ? settings.batchInterval() : Duration.ZERO;
+			pauseBefore = null;
+			if (!pause.isZero() && !pause(pause, cancelled)) {
+				failure = "the index job was stopped";
+				break;
+			}
+			if (batch == null) {
+				batch = missing.subList(from, Math.min(missing.size(), from + settings.batchSize()));
+				texts = new ArrayList<>();
+				for (StoredChunk chunk : batch) {
+					String text = chunk.draft().indexedText();
+					if (text.length() > settings.maxInputChars()) {
+						text = text.substring(0, settings.maxInputChars());
+						truncated++;
+					}
+					texts.add(text);
 				}
-				texts.add(text);
 			}
 			long started = System.nanoTime();
 			EmbeddingResponse response = selection.service().embed(texts, EmbeddingPurpose.DOCUMENT);
 			batches++;
 			record(selection.provider(), model, INDEX_FEATURE, repositoryId, snapshotId, response, texts,
 					(System.nanoTime() - started) / 1_000_000);
+			if (response.status() == AIStatus.RATE_LIMITED && rateLimited < settings.rateLimitRetries()) {
+				Duration wait = rateLimitWait(response);
+				if (wait != null) {
+					// Not reported to the router: this provider is not marked unavailable (and so are chat answers
+					// and query embedding not blocked) while this job is still waiting for its quota to refill.
+					rateLimited++;
+					log.info("Embedding batch rate limited (attempt {} of {}); waiting {} s before retrying.", rateLimited,
+							settings.rateLimitRetries(), wait.toSeconds());
+					pauseBefore = wait;
+					continue;
+				}
+			}
 			router.report(selection.provider(), response);
 			if (!response.isOk()) {
 				failure = response.detail();
@@ -126,6 +154,10 @@ public class EmbeddingService {
 			}
 			store.save(model, version, vectors);
 			created += vectors.size();
+			rateLimited = 0;
+			from += settings.batchSize();
+			batch = null;
+			texts = null;
 		}
 		if (truncated > 0) {
 			warnings.add(truncated + " chunk(s) were longer than " + settings.maxInputChars()
@@ -153,6 +185,45 @@ public class EmbeddingService {
 				before);
 		return new Outcome(status, detail, selection.provider(), model, version, dimensions, embedded, before, created,
 				warnings);
+	}
+
+	/**
+	 * How long to wait before retrying a rate-limited batch, or null when waiting is pointless: a provider-given
+	 * delay of more than twice {@code ai.embedding.rate-limit-wait} means a daily quota, not a per-minute one.
+	 */
+	private Duration rateLimitWait(EmbeddingResponse response) {
+		Duration fallback = settings.rateLimitWait();
+		if (response.retryAfter() == null) {
+			return fallback;
+		}
+		Duration given = Duration.between(Instant.now(), response.retryAfter());
+		Duration wait = (given.isNegative() ? Duration.ZERO : given).plusSeconds(1);
+		return wait.compareTo(fallback.multipliedBy(2)) > 0 ? null : wait;
+	}
+
+	/** Sleeps in short slices so a stopped job does not wait out a pause; false when stopped or interrupted. */
+	private boolean pause(Duration duration, BooleanSupplier cancelled) {
+		long remaining = duration.toMillis();
+		while (remaining > 0) {
+			if (cancelled.getAsBoolean()) {
+				return false;
+			}
+			long slice = Math.min(remaining, 1000);
+			try {
+				sleep(slice);
+			}
+			catch (InterruptedException ex) {
+				Thread.currentThread().interrupt();
+				return false;
+			}
+			remaining -= slice;
+		}
+		return !cancelled.getAsBoolean();
+	}
+
+	/** Overridden in tests so pauses take no real time. */
+	protected void sleep(long millis) throws InterruptedException {
+		Thread.sleep(millis);
 	}
 
 	/** A query vector, or why there is none. */

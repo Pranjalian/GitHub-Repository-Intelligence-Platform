@@ -6,7 +6,7 @@ import SnapshotPageFrame from '../components/rag/SnapshotPageFrame'
 import { Badge, Button, EmptyState, Input, SegmentedControl, Select } from '../components/ui'
 import { Notice, SkeletonRows, UnavailableState } from '../components/ui/Layout'
 import { useIndexStatus, useSearch } from '../hooks/queries'
-import { isIndexSearchable, type SearchParams, type SearchType } from '../types/api'
+import { isIndexInFlight, isIndexSearchable, type SearchParams, type SearchType } from '../types/api'
 
 const FILE_TYPES = ['', 'SOURCE', 'TEST', 'CONFIG', 'BUILD', 'DOCS', 'RESOURCE']
 const FILE_TYPE_LABEL: Record<string, string> = { '': 'All', SOURCE: 'Source', TEST: 'Test', CONFIG: 'Config', BUILD: 'Build', DOCS: 'Docs', RESOURCE: 'Resource' }
@@ -98,7 +98,11 @@ function SearchView({ repositoryId, snapshotId, commitSha }: { repositoryId: str
         </p>
       )}
       {!q && !indexed && index.data && (
-        <UnavailableState title="Not indexed" reason="Symbol search works from the analysis right away. Text search needs the snapshot index: use Index this snapshot above." />
+        isIndexInFlight(index.data.status) ? (
+          <UnavailableState title="Indexing is running" reason="Text search opens when the index is ready. Symbol search works from the analysis right away." />
+        ) : (
+          <UnavailableState title="Not indexed" reason="Symbol search works from the analysis right away. Text search needs the snapshot index: use Index this snapshot above." />
+        )
       )}
       {!q && (
         <EmptyState icon="search" title="Search this commit" description="Type an identifier or words, choose Symbol or Text, and search. Results link to GitHub at this exact commit." />

@@ -58,7 +58,7 @@ class EmbeddingAdapterTests {
 		return new AIProperties(true, id, List.of(), Map.of(), Map.of(id, settings), new AIProperties.Limits(12000, 1500, 10, 10, 1),
 				new AIProperties.Cache(true, Duration.ofDays(7)), new AIProperties.TokenEstimate(4),
 				new AIProperties.Source(true, 400), Duration.ofSeconds(30), Duration.ofSeconds(60), false, null,
-				new AIProperties.Embedding(id, 16, 6000, 250));
+				new AIProperties.Embedding(id, 16, 6000, 250, java.time.Duration.ZERO, 3, java.time.Duration.ofSeconds(65)));
 	}
 
 	static com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder json(int status, String body) {

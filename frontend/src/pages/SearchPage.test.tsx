@@ -113,6 +113,15 @@ describe('search page', () => {
     expect(await screen.findByText('Queued')).toBeInTheDocument()
   })
 
+  it('while the index job runs, says that text search opens when it finishes and symbol search works now', async () => {
+    stub(indexStatus('INDEXING'))
+    renderPage(<SearchPage />, route)
+
+    expect(await screen.findByText('Indexing is running')).toBeInTheDocument()
+    expect(screen.getByText(/Text search opens when the index is ready/)).toBeInTheDocument()
+    expect(screen.queryByText('Not indexed')).toBeNull()
+  })
+
   it('shows text results with their scrubbed snippet as plain text and the filters it sent', async () => {
     const { searches } = stub(indexStatus('COMPLETED'))
     renderPage(<SearchPage />, route)

@@ -235,6 +235,15 @@ ai:
     max-input-chars: 6000
     # Provider requests per index job; the rest stays keyword-only (embedding status PARTIAL).
     max-batches-per-index: 250
+    # Pause between two provider requests of one index job. Zero for a local model; for a free hosted quota
+    # (for example Gemini free tier: 100 requests and 30K tokens per minute) use about PT12S, which keeps an index
+    # job near 75 chunks a minute and leaves room for query embeddings.
+    batch-interval: ${AI_EMBEDDING_BATCH_INTERVAL:PT0S}
+    # After a rate-limit answer (HTTP 429) the same batch is retried this many times before the job stops (PARTIAL).
+    rate-limit-retries: ${AI_EMBEDDING_RATE_LIMIT_RETRIES:3}
+    # Wait before such a retry when the provider did not say how long. A provider-given wait of more than twice
+    # this value is a daily quota: the job stops instead of waiting for hours.
+    rate-limit-wait: ${AI_EMBEDDING_RATE_LIMIT_WAIT:PT65S}
 
 rag:
   # Search index and repository Q&A (MVP 4). Indexing and keyword/symbol search need no AI.
