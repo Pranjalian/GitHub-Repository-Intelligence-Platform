@@ -909,3 +909,215 @@ export interface TargetSuggestions {
   suggestions: TargetSuggestion[]
   warnings: string[]
 }
+
+// ── MVP 6: investigations ──────────────────────────────────────────────────────────────────────
+
+export type InvestigationTypeId = 'TOP_RISKS' | 'FULL_REVIEW'
+export type InvestigationStatus = 'QUEUED' | 'RUNNING' | 'COMPLETED' | 'BUDGET_REACHED' | 'FAILED' | 'CANCELLED'
+export type SpecialistStatus = 'PASS' | 'ATTENTION' | 'ISSUES' | 'UNAVAILABLE' | 'SKIPPED'
+
+export const isInvestigationActive = (status?: InvestigationStatus): boolean => status === 'QUEUED' || status === 'RUNNING'
+
+export interface InvestigationType {
+  id: InvestigationTypeId
+  title: string
+  tag: string
+  description: string
+  recommended: boolean
+  specialists: { id: string; number: number; title: string }[]
+  budget: { maxAiCalls: number; maxTokens: number; maxToolInvocations: number; maxDurationSeconds: number }
+  scope: string[]
+}
+
+export interface InvestigationSummary {
+  id: string
+  repositoryId: string
+  snapshotId: string
+  commitSha: string
+  type: InvestigationTypeId
+  status: InvestigationStatus
+  partial: boolean
+  budgetReason: string | null
+  failureReason: string | null
+  requestedAt: string
+  startedAt: string | null
+  completedAt: string | null
+  durationMs: number | null
+  specialistCount: number
+  aiCalls: number
+  maxAiCalls: number
+  tokensUsed: number
+  tokensEstimated: boolean
+  maxTokens: number
+  estimatedCost: number | null
+  currency: string | null
+}
+
+export interface InvestigationStatement {
+  text: string
+  origin: 'DETERMINISTIC' | 'AI'
+  evidence: string[]
+}
+
+export interface InvestigationCriterion {
+  id: string
+  label: string
+  value: string
+  points: number
+  maxPoints: number
+  explanation: string
+}
+
+export interface InvestigationLink {
+  kind: 'finding' | 'impact' | 'source' | 'search'
+  label: string
+  findingId: string | null
+  filePath: string | null
+  line: number | null
+  sourceUrl: string | null
+  query: string | null
+}
+
+export interface PriorityItem {
+  rank: number
+  score: number
+  maxScore: number
+  severity: Severity
+  area: string
+  alsoFlaggedBy: string[]
+  title: string
+  description: string | null
+  evidence: {
+    filePath: string | null
+    line: number | null
+    sourceUrl: string | null
+    occurrences: number
+    ruleId: string | null
+    analyzers: string[]
+    confidence: string
+    excerpt: string | null
+    fingerprint: string | null
+  }
+  remedy: string
+  criteria: InvestigationCriterion[]
+  links: InvestigationLink[]
+  aiNote: string | null
+}
+
+export interface SpecialistSection {
+  role: string
+  number: number
+  title: string
+  status: SpecialistStatus
+  issueCount: number
+  summary: string | null
+  items: { title: string; detail: string | null; severity: Severity | null; confidence: string | null; filePath: string | null; line: number | null; sourceUrl: string | null; ruleId: string | null }[]
+  tools: string[]
+  limitations: string[]
+  ai: { text: string; concerns: { title: string; explanation: string }[]; provider: string | null; model: string | null; latencyMs: number | null; stepOrdinal: number | null } | null
+  additionalEvidence: { tool: string; target: string; status: string; summary: string; stepOrdinal: number | null }[]
+  stepOrdinals: number[]
+}
+
+export interface InvestigationReport {
+  type: InvestigationTypeId
+  title: string
+  status: 'FINAL' | 'PARTIAL'
+  partialReason: string | null
+  executiveAbstract: { statements: InvestigationStatement[]; deterministicFacts: number; aiStatements: number }
+  kpis: {
+    findingsByCategory: Record<string, Record<string, number> | null>
+    vulnerabilities: { status: 'CHECKED' | 'NOT_CHECKED' | 'NOT_ANALYZED'; vulnerable: number | null; total: number | null; note: string }
+    coverage: { status: 'AVAILABLE' | 'UNAVAILABLE'; linePercent: number | null; note: string }
+    testClasses: number | null
+  }
+  priorityModel: { formula: string; maxScore: number; factors: { id: string; label: string; maxPoints: number; description: string }[] }
+  priorities: PriorityItem[]
+  provenance: {
+    deterministic: { excerpt: string; reference: string; sourceUrl: string | null }[]
+    aiReasoning: { role: string; text: string; provider: string | null; model: string | null; latencyMs: number | null; fromCache: boolean; stepOrdinal: number | null }[]
+  }
+  specialists: SpecialistSection[]
+  uncertainties: string[]
+  nextSteps: { title: string; command: string | null; note: string }[]
+  ai: { status: string; reason: string | null; provider: string | null; model: string | null; promptVersion: string; calls: number; tokens: number }
+}
+
+export interface InvestigationProgressRow {
+  role: string
+  number: number
+  title: string
+  status: 'QUEUED' | 'RUNNING' | 'COMPLETED' | 'SKIPPED' | 'FAILED'
+  steps: number
+  durationMs: number
+  tools: string[]
+  tokens: number
+}
+
+export interface Investigation {
+  id: string
+  repositoryId: string
+  snapshotId: string
+  commitSha: string
+  type: InvestigationTypeId
+  typeTitle: string
+  status: InvestigationStatus
+  partial: boolean
+  budgetReason: string | null
+  failureReason: string | null
+  cancelRequested: boolean
+  requestedAt: string
+  startedAt: string | null
+  completedAt: string | null
+  durationMs: number | null
+  budgets: { maxAiCalls: number; maxTokens: number; maxToolInvocations: number; maxDurationMs: number }
+  usage: { aiCalls: number; tokensUsed: number; tokensEstimated: boolean; toolInvocations: number; steps: number; estimatedCost: number | null; currency: string | null; writeInvocations: number }
+  progress: InvestigationProgressRow[]
+  report: InvestigationReport | null
+  ledgerHash: string | null
+  chainVerified: boolean | null
+  provider: string | null
+}
+
+export interface AuditStep {
+  id: string
+  ordinal: number
+  role: string
+  roleTitle: string
+  toolId: string
+  engine: 'DETERMINISTIC' | 'AI'
+  status: 'SUCCESS' | 'WARN' | 'FAILED' | 'SKIPPED' | 'REJECTED'
+  writeAction: boolean
+  startedAt: string
+  offsetMs: number
+  durationMs: number
+  inputs: unknown
+  output: unknown
+  outputText: string | null
+  evidence: { kind?: string; label?: string; id?: string; filePath?: string | null; startLine?: number | null; endLine?: number | null; sourceUrl?: string | null }[]
+  warnings: string[]
+  ai: { provider?: string; model?: string; temperature?: number; promptVersion?: string; promptHash?: string; cache?: string; evidenceTokensEstimated?: number; status?: string } | null
+  inputTokens: number | null
+  outputTokens: number | null
+  tokensEstimated: boolean
+  prevHash: string
+  recordHash: string
+}
+
+export interface AuditPage {
+  items: AuditStep[]
+  page: number
+  size: number
+  totalElements: number
+  totalPages: number
+  totalSteps: number
+  aiSteps: number
+  writeInvocations: number
+  totalDurationMs: number
+  tokens: number
+  tokensEstimated: boolean
+  roleCounts: Record<string, number>
+  ledgerHash: string | null
+  chainVerified: boolean | null
+  verifiedSteps: number
+}
