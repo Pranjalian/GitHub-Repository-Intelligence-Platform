@@ -1875,8 +1875,8 @@ MVP 7 was executed without MVP 6. Everything below was **not built** and is **no
 
 ### MVP 7: Exit Criteria Checklist
 
-- [ ] All screens of 7.0.1 implemented in dark and light themes, matching the Stitch designs except the documented deviations (7.0.3) (not ticked: Investigations (start / history, report, audit trail) are not built, they need MVP 6)
-- [ ] Screens Stitch did not deliver (Dependencies, Security coverage, Tests & Coverage, Python "not supported", Investigation progress) built in the same system (not ticked: the Investigation progress screen needs MVP 6; the others are built)
+- [ ] All screens of 7.0.1 implemented in dark and light themes, matching the Stitch designs except the documented deviations (7.0.3) (not ticked: the Investigations screens (start / history, report, audit trail) were built with MVP 6 and pass the axe checks, but a human side-by-side review against the Stitch designs in both themes and the Docker run are still open)
+- [ ] Screens Stitch did not deliver (Dependencies, Security coverage, Tests & Coverage, Python "not supported", Investigation progress) built in the same system (not ticked: all of these screens are built, including the Investigation progress screen from MVP 6; a human review in both themes and the Docker run are still open)
 - [x] No design element violates a product rule: no invented metrics, no "0" for unavailable data, no percentage confidence, no test execution status, no fake telemetry
 - [x] AI text appears only in the AI-violet treatment with the badge, provider / model and evidence; deterministic and AI content never look alike
 - [x] No external fonts, scripts, icons or images; CSP unchanged; no violations in the browser console; fonts self-hosted (Playwright run: zero console or CSP errors, all fonts from the app origin)
