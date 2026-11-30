@@ -68,6 +68,7 @@ class PackageBoundaryTests {
 				.filter(p -> !p.toString().replace('\\', '/').contains("/rag/"))
 				// Impact analysis (MVP 5) has an optional AI summary, again only through the gateway and router.
 				.filter(p -> !p.toString().replace('\\', '/').contains("/impact/"))
+				.filter(p -> !p.toString().replace('\\', '/').contains("/agent/"))
 				.filter(p -> read(p).contains("import com.repointelligence.ai."))
 				.map(Path::toString)
 				.toList();
@@ -81,6 +82,7 @@ class PackageBoundaryTests {
 		try (Stream<Path> files = Files.walk(MAIN)) {
 			List<String> violations = files.filter(p -> p.toString().endsWith(".java"))
 				.filter(p -> !p.toString().replace('\\', '/').contains("/rag/"))
+				.filter(p -> !p.toString().replace('\\', '/').contains("/agent/"))
 				.filter(p -> read(p).contains("import com.repointelligence.rag."))
 				.map(Path::toString)
 				.toList();
@@ -94,6 +96,7 @@ class PackageBoundaryTests {
 		try (Stream<Path> files = Files.walk(MAIN)) {
 			List<String> violations = files.filter(p -> p.toString().endsWith(".java"))
 				.filter(p -> !p.toString().replace('\\', '/').contains("/impact/"))
+				.filter(p -> !p.toString().replace('\\', '/').contains("/agent/"))
 				.filter(p -> read(p).contains("import com.repointelligence.impact."))
 				.map(Path::toString)
 				.toList();
@@ -110,6 +113,36 @@ class PackageBoundaryTests {
 			assertThat(files.filter(p -> p.toString().endsWith(".java")).filter(PackageBoundaryTests::importsAPack).toList())
 				.as("the impact module reaches language rules only through the ImpactAnalyzer SPI")
 				.isEmpty();
+		}
+	}
+
+	@Test
+	void nothingDependsOnTheAgentModule() throws IOException {
+		try (Stream<Path> files = Files.walk(MAIN)) {
+			List<String> violations = files.filter(p -> p.toString().endsWith(".java"))
+				.filter(p -> !p.toString().replace('\\', '/').contains("/agent/"))
+				.filter(p -> read(p).contains("import com.repointelligence.agent."))
+				.map(Path::toString)
+				.toList();
+
+			assertThat(violations).as("agentic investigations are the top layer; nothing imports them").isEmpty();
+		}
+	}
+
+	@Test
+	void agentToolsNeverWrite() throws IOException {
+		try (Stream<Path> files = Files.walk(MAIN.resolve("agent/tools"))) {
+			List<String> violations = files.filter(p -> p.toString().endsWith(".java"))
+				.filter(p -> {
+					String source = read(p);
+					return source.contains(".save(") || source.contains(".delete") || source.contains("jakarta.persistence")
+							|| source.contains("ProcessRunner") || source.contains("Runtime.getRuntime") || source.contains("ProcessBuilder")
+							|| source.contains("java.nio.file.Files");
+				})
+				.map(Path::toString)
+				.toList();
+
+			assertThat(violations).as("investigation tools are read-only: no writes, no processes, no file access").isEmpty();
 		}
 	}
 
