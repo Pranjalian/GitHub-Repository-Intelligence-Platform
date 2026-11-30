@@ -133,7 +133,7 @@ public class SnapshotIndexService {
 	IndexStatusDTO notIndexed(UUID snapshotId) {
 		return new IndexStatusDTO(snapshotId, IndexStatus.NOT_INDEXED, null, null, null, null, null, null, null, null,
 				null, null, null, null, "This snapshot has not been indexed yet.", List.of(), null, null, null,
-				vectorStore.name(), null);
+				vectorStore.name(), null, false);
 	}
 
 	IndexStatusDTO toDto(SnapshotIndex index) {
@@ -143,7 +143,9 @@ public class SnapshotIndexService {
 				index.getFilesSkipped(), index.getChunkCount(), index.getEmbeddedChunks(), index.getReusedEmbeddings(),
 				index.getNewEmbeddings(), index.getDetail(), index.getWarnings(), index.getRequestedAt(),
 				index.getStartedAt(), index.getCompletedAt(), vectorStore.name(),
-				index.getStatus().inFlight() ? IndexTimeEstimate.embeddingSeconds(aiProperties, index.getChunkCount()) : null);
+				index.getStatus().inFlight() ? IndexTimeEstimate.embeddingSeconds(aiProperties, index.getChunkCount()) : null,
+				// Text search needs the chunks, not the embeddings: it opens once a running job has stored them
+				index.getStatus().searchable() || (index.getStatus() == IndexStatus.INDEXING && index.isChunksReady()));
 	}
 
 }

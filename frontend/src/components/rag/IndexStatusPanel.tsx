@@ -88,6 +88,12 @@ export default function IndexStatusPanel({ repositoryId, snapshotId }: { reposit
               </dd>
             </>
           )}
+          {inFlight && data.keywordSearchReady && (
+            <>
+              <dt className="text-muted">Text search</dt>
+              <dd>Available now. Ask opens when the embeddings are finished.</dd>
+            </>
+          )}
           {inFlight && (
             // what a previous run reported (a quota stop, counts) is not true of this run, so it is not shown
             <>

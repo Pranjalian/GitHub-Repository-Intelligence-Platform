@@ -18,5 +18,7 @@ public record IndexStatusDTO(UUID snapshotId, IndexStatus status, EmbeddingStatu
 		String detail, List<String> warnings, Instant requestedAt, Instant startedAt, Instant completedAt,
 		@Schema(description = "pgvector or in-process") String vectorStore,
 		@Schema(description = "While the job is queued or running: a rough upper bound in seconds for the embedding phase, "
-				+ "from the chunk count and the configured pause between requests; null when unknown or not applicable") Integer embeddingEstimateSeconds) {
+				+ "from the chunk count and the configured pause between requests; null when unknown or not applicable") Integer embeddingEstimateSeconds,
+		@Schema(description = "True when Text (keyword) search can be answered: the index is complete, or its job has stored the chunks "
+				+ "and is only making embeddings. Ask needs the complete index (status COMPLETED).") boolean keywordSearchReady) {
 }

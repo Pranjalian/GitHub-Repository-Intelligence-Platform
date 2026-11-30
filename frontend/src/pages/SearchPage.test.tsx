@@ -113,16 +113,56 @@ describe('search page', () => {
     expect(await screen.findByText('Queued')).toBeInTheDocument()
   })
 
-  it('while the index job runs, says that text search opens when it finishes and symbol search works now', async () => {
+  it('before the job has stored its chunks, says so, and works as Symbol search (Java and Spring code only) instead of waiting and refusing', async () => {
     stub(indexStatus('INDEXING'))
     renderPage(<SearchPage />, route)
 
-    expect(await screen.findByText(/Indexing is in progress\. Text search opens when it finishes; Symbol search works now\./)).toBeInTheDocument()
+    expect(await screen.findByText(/Indexing is in progress\. Text search opens as soon as the files are split into chunks/)).toBeInTheDocument()
+    expect(screen.getByText(/Symbol search \(Java and Spring code only\) works now/)).toBeInTheDocument()
     expect(screen.queryByText('Not indexed')).toBeNull()
-    // Text is not offered while it cannot be answered: the page works as Symbol search instead of waiting and refusing
     expect(screen.getByRole('radio', { name: 'Text' })).toBeDisabled()
     expect(screen.getByRole('radio', { name: 'Symbol' })).toBeChecked()
     expect(screen.getByLabelText('Search query')).toHaveAttribute('placeholder', expect.stringContaining('Identifier'))
+  })
+
+  it('once the job has stored its chunks, Text search works while the embeddings are still being made', async () => {
+    const { searches } = stub(indexStatus('INDEXING', { keywordSearchReady: true, chunkCount: 809 }))
+    renderPage(<SearchPage />, route)
+
+    expect(await screen.findByText(/Text and Symbol search work now\. Ask opens when the embeddings are finished\./)).toBeInTheDocument()
+    expect(screen.getByText('Available now. Ask opens when the embeddings are finished.')).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'Text' })).toBeEnabled()
+    expect(screen.getByRole('radio', { name: 'Text' })).toBeChecked()
+
+    await userEvent.click(screen.getByLabelText('Search query'))
+    await userEvent.paste('last name')
+    await userEvent.click(screen.getByRole('button', { name: 'Search' }))
+
+    expect((await screen.findAllByText(containsText('findByLastName'))).length).toBeGreaterThan(0)
+    expect(searches[0].get('type')).toBe('text')
+  })
+
+  it('shows the reason a symbol search has no graph to use, as the server worded it', async () => {
+    stub(indexStatus('INDEXING'))
+    server.use(
+      http.get(`${SNAPSHOT}/search`, () =>
+        HttpResponse.json(
+          response({
+            status: 'NOT_SUPPORTED',
+            reason: 'Symbol search only covers Java and Spring code, and this snapshot has no symbol graph. Text search opens as soon as indexing has split the files into chunks.',
+            source: null,
+          }),
+        ),
+      ),
+    )
+    renderPage(<SearchPage />, route)
+
+    await userEvent.click(await screen.findByLabelText('Search query'))
+    await userEvent.paste('cache')
+    await userEvent.click(screen.getByRole('button', { name: 'Search' }))
+
+    expect(await screen.findByRole('note')).toHaveTextContent('Symbol search only covers Java and Spring code')
+    expect(screen.getByRole('note')).not.toHaveTextContent('is not indexed')
   })
 
   it('shows text results with their scrubbed snippet as plain text and the filters it sent', async () => {

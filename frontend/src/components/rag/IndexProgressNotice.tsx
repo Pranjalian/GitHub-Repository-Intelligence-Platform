@@ -36,14 +36,23 @@ export function waitText(status: IndexStatus, now: number = Date.now()): string 
   return left > 15 ? expectText(left, true) : 'This is taking a little longer than estimated, which is normal when the provider slows requests down.'
 }
 
-const WHAT_OPENS = {
-  ask: 'Questions open when it finishes.',
-  search: 'Text search opens when it finishes; Symbol search works now.',
-} as const
+/**
+ * What is blocked and what already works. Text search only needs the stored chunks, so it opens once the job has
+ * stored them (`keywordSearchReady`) while the embeddings, which only Ask uses, are still being made. Symbol search
+ * covers Java and Spring code only, so it is not offered as a general alternative.
+ */
+function whatOpens(context: 'ask' | 'search', textReady: boolean): string {
+  if (context === 'ask') {
+    return textReady ? 'Questions open when it finishes. Text search in Code Search already works.' : 'Questions open when it finishes.'
+  }
+  return textReady
+    ? 'Text and Symbol search work now. Ask opens when the embeddings are finished.'
+    : 'Text search opens as soon as the files are split into chunks (a few seconds). Symbol search (Java and Spring code only) works now.'
+}
 
 const WHAT_IS_READY = {
   ask: 'Index ready. You can ask questions now.',
-  search: 'Index ready. Text search is available now.',
+  search: 'Index ready. Text search and Ask are available now.',
 } as const
 
 /**
@@ -57,7 +66,7 @@ export default function IndexProgressNotice({ status, context }: { status: Index
     return (
       <Notice>
         <div role="status" className="space-y-0.5">
-          <p className="font-medium">{status.status === 'QUEUED' ? 'Indexing is queued.' : 'Indexing is in progress.'} {WHAT_OPENS[context]}</p>
+          <p className="font-medium">{status.status === 'QUEUED' ? 'Indexing is queued.' : 'Indexing is in progress.'} {whatOpens(context, status.keywordSearchReady)}</p>
           <p className="text-body-sm text-fg-2">
             {wait ? `${wait} ` : ''}You can leave this page; the index keeps building and this page opens up when it is done.
           </p>

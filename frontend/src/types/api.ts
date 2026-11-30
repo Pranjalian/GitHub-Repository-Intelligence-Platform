@@ -628,6 +628,8 @@ export interface IndexStatus {
   vectorStore: string | null
   /** While queued or running: a rough upper bound in seconds for the embedding phase, else null. */
   embeddingEstimateSeconds: number | null
+  /** Text (keyword) search can be answered: the index is complete, or a running job has stored the chunks and only makes embeddings. Ask still needs the complete index. */
+  keywordSearchReady: boolean
 }
 
 export const isIndexInFlight = (status: IndexState | undefined | null) => status === 'QUEUED' || status === 'INDEXING'

@@ -74,10 +74,15 @@ public class SearchService {
 		if (terms.isEmpty()) {
 			throw new BadRequestException("q has no searchable words (letters, digits or underscores).");
 		}
-		if (!index.status().searchable()) {
-			return new SearchResponseDTO(query, "TEXT", "NOT_INDEXED",
-					"Text search needs the snapshot's index; index this snapshot first. Symbol search works without it.",
-					scope.commitSha(), "KEYWORD_INDEX", List.of(), terms.tokens(), index);
+		if (!index.keywordSearchReady()) {
+			// Text search needs only the stored chunks: once a running job has stored them it is answered, even while
+			// the embeddings (which only Ask uses) are still being made.
+			String reason = index.status().inFlight()
+					? "Text search opens as soon as indexing has split the files into chunks; it has not reached that step yet. "
+							+ "Symbol search works without it (Java and Spring code only)."
+					: "Text search needs the snapshot's index; index this snapshot first. Symbol search works without it.";
+			return new SearchResponseDTO(query, "TEXT", "NOT_INDEXED", reason, scope.commitSha(), "KEYWORD_INDEX",
+					List.of(), terms.tokens(), index);
 		}
 		List<ChunkStore.Hit> hits = chunks.keyword(scope.snapshotId(), scope.repositoryId(), terms.allOf(), filter, max);
 		Map<UUID, StoredChunk> byId = chunks.byIds(scope.snapshotId(), scope.repositoryId(),
@@ -99,7 +104,7 @@ public class SearchService {
 			throw new BadRequestException(
 					"A symbol query is one identifier, optionally qualified (e.g. OwnerController, Owner.getPets, org.x.Owner#getPets).");
 		}
-		boolean indexed = index.status().searchable();
+		boolean indexed = index.keywordSearchReady();
 		if (symbols.hasSymbols(scope.snapshotId(), scope.runId())) {
 			if (filter.language() != null && !filter.language().equalsIgnoreCase("java")) {
 				return new SearchResponseDTO(query, "SYMBOL", "OK", "The symbol graph covers Java only.", scope.commitSha(),
@@ -136,9 +141,13 @@ public class SearchService {
 							+ "names of indexed chunks instead.",
 					scope.commitSha(), "CHUNK_NAMES", results, List.of(query), index);
 		}
-		return new SearchResponseDTO(query, "SYMBOL", "NOT_SUPPORTED",
-				"No symbol graph for this snapshot (only Java/Spring code is parsed into one) and the snapshot is not indexed.",
-				scope.commitSha(), null, List.of(), List.of(query), index);
+		String reason = index.status().inFlight()
+				? "Symbol search only covers Java and Spring code, and this snapshot has no symbol graph. "
+						+ "Text search opens as soon as indexing has split the files into chunks."
+				: "Symbol search only covers Java and Spring code, and this snapshot has no symbol graph. "
+						+ "Index this snapshot to use Text search.";
+		return new SearchResponseDTO(query, "SYMBOL", "NOT_SUPPORTED", reason, scope.commitSha(), null, List.of(),
+				List.of(query), index);
 	}
 
 	/** The stored chunk of a symbol: the class chunk of a type, the method chunk of a member. */

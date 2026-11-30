@@ -44,7 +44,17 @@ describe('IndexProgressNotice', () => {
     expect(screen.getByText(/You can leave this page/)).toBeInTheDocument()
 
     rerender(<IndexProgressNotice status={indexStatus('QUEUED')} context="search" />)
-    expect(screen.getByText(/Indexing is queued\. Text search opens when it finishes; Symbol search works now\./)).toBeInTheDocument()
+    expect(screen.getByText(/Indexing is queued\. Text search opens as soon as the files are split into chunks/)).toBeInTheDocument()
+    expect(screen.getByText(/Symbol search \(Java and Spring code only\) works now\./)).toBeInTheDocument()
+  })
+
+  it('says Text search already works once the chunks are stored, on both pages, while Ask still waits', () => {
+    const status = indexStatus('INDEXING', { keywordSearchReady: true })
+    const { rerender } = render(<IndexProgressNotice status={status} context="search" />)
+    expect(screen.getByText(/Text and Symbol search work now\. Ask opens when the embeddings are finished\./)).toBeInTheDocument()
+
+    rerender(<IndexProgressNotice status={status} context="ask" />)
+    expect(screen.getByText(/Questions open when it finishes\. Text search in Code Search already works\./)).toBeInTheDocument()
   })
 
   it('shows nothing when no job is running and none has just finished', () => {

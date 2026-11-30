@@ -33,9 +33,11 @@ function SearchView({ repositoryId, snapshotId, commitSha }: { repositoryId: str
   const index = useIndexStatus(repositoryId, snapshotId)
   const indexed = isIndexSearchable(index.data?.status)
   const inFlight = isIndexInFlight(index.data?.status)
-  // While the index is being built, Text search cannot be answered: the page works as Symbol search (which needs no
-  // index) and returns to the chosen type when the job has finished, so nothing waits and then refuses.
-  const activeType: SearchType = inFlight ? 'symbol' : type
+  // Text search needs only the stored chunks, so it works as soon as a running job has stored them, while Ask still
+  // waits for the embeddings. Before that (a few seconds) the page works as Symbol search, which needs no index, and
+  // it returns to the chosen type afterwards, so nothing waits and then refuses.
+  const textBlocked = inFlight && !index.data?.keywordSearchReady
+  const activeType: SearchType = textBlocked ? 'symbol' : type
   const params: SearchParams | null = q ? { q, type: activeType, language, module, fileType } : null
   const search = useSearch(repositoryId, snapshotId, params)
 
@@ -82,7 +84,7 @@ function SearchView({ repositoryId, snapshotId, commitSha }: { repositoryId: str
             onChange={(v) => set({ type: v })}
             options={[
               { value: 'symbol', label: 'Symbol' },
-              { value: 'text', label: 'Text', disabled: inFlight, title: inFlight ? 'Text search opens when indexing has finished' : undefined },
+              { value: 'text', label: 'Text', disabled: textBlocked, title: textBlocked ? 'Text search opens as soon as indexing has split the files into chunks' : undefined },
             ]}
           />
           <Button type="submit" variant="primary" icon="search">

@@ -86,6 +86,9 @@ public class SnapshotIndex {
 	@Column(name = "completed_at")
 	private Instant completedAt;
 
+	@Column(name = "chunks_ready", nullable = false)
+	private boolean chunksReady;
+
 	protected SnapshotIndex() {
 	}
 
@@ -104,6 +107,7 @@ public class SnapshotIndex {
 		this.completedAt = null;
 		this.detail = null;
 		this.warnings = null;
+		this.chunksReady = false;
 	}
 
 	public void start(Instant at) {
@@ -122,6 +126,8 @@ public class SnapshotIndex {
 		this.filesIndexed = indexed;
 		this.filesSkipped = skipped;
 		this.chunkCount = chunks;
+		// the chunks are stored before the counts are written, so keyword search can work from here on
+		this.chunksReady = true;
 	}
 
 	public void embeddings(EmbeddingStatus newStatus, String newDetail, String provider, String model, String version,
@@ -187,6 +193,11 @@ public class SnapshotIndex {
 
 	public Integer getFilesSkipped() {
 		return filesSkipped;
+	}
+
+	/** True once this job has stored the chunks (see V11); keyword search does not have to wait for the embeddings. */
+	public boolean isChunksReady() {
+		return chunksReady;
 	}
 
 	public Integer getChunkCount() {
