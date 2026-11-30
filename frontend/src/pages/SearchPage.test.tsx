@@ -117,7 +117,7 @@ describe('search page', () => {
     const language = await screen.findByRole('combobox', { name: 'Language' })
     expect(within(language).getByRole('option', { name: 'Any language' })).toBeInTheDocument()
     expect(within(language).getByRole('option', { name: 'Java (120)' })).toBeInTheDocument()
-    expect(within(screen.getByRole('combobox', { name: 'Module' })).getByRole('option', { name: '. (124)' })).toBeInTheDocument()
+    expect(within(screen.getByRole('combobox', { name: 'Module' })).getByRole('option', { name: 'Repository root (124)' })).toBeInTheDocument()
 
     await userEvent.selectOptions(language, 'Java')
     await userEvent.click(screen.getByLabelText('Search query'))

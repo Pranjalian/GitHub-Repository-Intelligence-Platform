@@ -27,7 +27,7 @@ export default function SearchPage() {
  * nothing to list, so it stays a text box (symbol search works without an index). A value already in the address
  * that is not in the list stays selectable, so a shared link keeps its filter.
  */
-function FacetFilter({ label, any, value, options, onChange }: { label: string; any: string; value: string; options: { value: string; count: number }[]; onChange: (value: string) => void }) {
+function FacetFilter({ label, any, value, options, onChange, nameOf = (v) => v }: { label: string; any: string; value: string; options: { value: string; count: number }[]; onChange: (value: string) => void; nameOf?: (value: string) => string }) {
   if (options.length === 0) {
     return <Input aria-label={label} placeholder={`${label}: any`} value={value} onChange={(e) => onChange(e.target.value)} className="w-32" />
   }
@@ -35,15 +35,18 @@ function FacetFilter({ label, any, value, options, onChange }: { label: string; 
   return (
     <Select label={label} value={value} onChange={(e) => onChange(e.target.value)}>
       <option value="">{any}</option>
-      {value !== '' && !known && <option value={value}>{value}</option>}
+      {value !== '' && !known && <option value={value}>{nameOf(value)}</option>}
       {options.map((o) => (
         <option key={o.value} value={o.value}>
-          {o.value} ({o.count})
+          {nameOf(o.value)} ({o.count})
         </option>
       ))}
     </Select>
   )
 }
+
+/** The platform names the top-level module `.`; people read that as a typo, so say what it is (the filter value stays `.`). */
+const moduleName = (path: string) => (path === '.' ? 'Repository root' : path)
 
 function SearchView({ repositoryId, snapshotId, commitSha }: { repositoryId: string; snapshotId: string; commitSha: string }) {
   const [urlParams, setUrlParams] = useSearchParams()
@@ -117,7 +120,7 @@ function SearchView({ repositoryId, snapshotId, commitSha }: { repositoryId: str
         </div>
         <div className="flex flex-wrap items-center gap-2 text-body-md">
           <FacetFilter label="Language" any="Any language" value={language} options={facets.data?.indexed ? facets.data.languages : []} onChange={(value) => set({ lang: value })} />
-          <FacetFilter label="Module" any="Any module" value={module} options={facets.data?.indexed ? facets.data.modules : []} onChange={(value) => set({ module: value })} />
+          <FacetFilter label="Module" any="Any module" value={module} options={facets.data?.indexed ? facets.data.modules : []} onChange={(value) => set({ module: value })} nameOf={moduleName} />
           <Select label="File type" value={fileType} onChange={(e) => set({ ftype: e.target.value })}>
             {FILE_TYPES.map((value) => (
               <option key={value} value={value}>
