@@ -30,6 +30,8 @@ function expectText(seconds: number, more: boolean): string {
 export function waitText(status: IndexStatus, now: number = Date.now()): string | null {
   const total = status.embeddingEstimateSeconds
   if (total == null) return null
+  // every embedding is already stored (a re-index of unchanged code): only the chunks are rebuilt
+  if (total === 0) return 'The embeddings are already stored, so this only needs a moment.'
   if (status.status !== 'INDEXING' || !status.startedAt) return expectText(total, false)
   const elapsed = Math.max(0, (now - Date.parse(status.startedAt)) / 1000)
   const left = total - elapsed
@@ -47,7 +49,7 @@ function whatOpens(context: 'ask' | 'search', textReady: boolean): string {
   }
   return textReady
     ? 'Text and Symbol search work now. Ask opens when the embeddings are finished.'
-    : 'Text search opens as soon as the files are split into chunks (a few seconds). Symbol search (Java and Spring code only) works now.'
+    : 'Text search opens as soon as the files are split into chunks (usually within a minute). Symbol search (Java and Spring code only) works now.'
 }
 
 const WHAT_IS_READY = {

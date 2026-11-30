@@ -11,6 +11,13 @@ describe('waitText', () => {
     expect(waitText(indexStatus('INDEXING', { startedAt: started }), at(0))).toBeNull()
   })
 
+  it('says there is nothing to wait for when every embedding is already stored (a re-index of unchanged code)', () => {
+    const status = indexStatus('INDEXING', { embeddingEstimateSeconds: 0, startedAt: started })
+    expect(waitText(status, at(5))).toBe('The embeddings are already stored, so this only needs a moment.')
+    // not a countdown and never "about 0 min"
+    expect(waitText(status, at(5))).not.toMatch(/min/)
+  })
+
   it('gives the whole estimate while queued or before a start time is known', () => {
     expect(waitText(indexStatus('QUEUED', { embeddingEstimateSeconds: 336 }), at(0))).toBe('Expect up to about 6 min.')
     expect(waitText(indexStatus('INDEXING', { embeddingEstimateSeconds: 336, startedAt: null }), at(0))).toBe('Expect up to about 6 min.')

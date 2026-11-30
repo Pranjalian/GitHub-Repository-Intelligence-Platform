@@ -34,7 +34,7 @@ function SearchView({ repositoryId, snapshotId, commitSha }: { repositoryId: str
   const indexed = isIndexSearchable(index.data?.status)
   const inFlight = isIndexInFlight(index.data?.status)
   // Text search needs only the stored chunks, so it works as soon as a running job has stored them, while Ask still
-  // waits for the embeddings. Before that (a few seconds) the page works as Symbol search, which needs no index, and
+  // waits for the embeddings. Before that (usually within a minute) the page works as Symbol search, which needs no index, and
   // it returns to the chosen type afterwards, so nothing waits and then refuses.
   const textBlocked = inFlight && !index.data?.keywordSearchReady
   const activeType: SearchType = textBlocked ? 'symbol' : type
@@ -103,7 +103,7 @@ function SearchView({ repositoryId, snapshotId, commitSha }: { repositoryId: str
           </Select>
         </div>
         <p className="text-body-sm text-muted">
-          <strong>Symbol</strong> finds exact identifiers (a class, method or field, e.g. <code className="font-mono">OwnerController</code> or <code className="font-mono">Owner.getPets</code>) right after the analysis. <strong>Text</strong> searches the snapshot&apos;s index (all words must match; identifiers also match by their camelCase parts).
+          <strong>Symbol</strong> finds exact identifiers in <strong>Java and Spring code only</strong> (a class, method or field, e.g. <code className="font-mono">OwnerController</code> or <code className="font-mono">Owner.getPets</code>) right after the analysis. <strong>Text</strong> searches the snapshot&apos;s index for any language (all words must match; identifiers also match by their camelCase parts).
         </p>
       </form>
 

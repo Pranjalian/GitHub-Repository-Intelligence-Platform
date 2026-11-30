@@ -49,12 +49,15 @@ public class SnapshotIndexService {
 
 	private final AIProperties aiProperties;
 
+	private final ChunkStore chunks;
+
 	private final Clock clock;
 
 	public SnapshotIndexService(SnapshotIndexRepository indexes, RepositorySnapshotRepository snapshots,
 			ReportService reports, SnapshotIndexer indexer, @Qualifier("ragIndexExecutor") ThreadPoolTaskExecutor executor,
 			TransactionTemplate transactions, VectorStore vectorStore,
-			com.repointelligence.rag.embedding.EmbeddingStore embeddings, Clock clock, AIProperties aiProperties) {
+			com.repointelligence.rag.embedding.EmbeddingStore embeddings, Clock clock, AIProperties aiProperties,
+			ChunkStore chunks) {
 		this.indexes = indexes;
 		this.snapshots = snapshots;
 		this.reports = reports;
@@ -65,6 +68,7 @@ public class SnapshotIndexService {
 		this.embeddings = embeddings;
 		this.clock = clock;
 		this.aiProperties = aiProperties;
+		this.chunks = chunks;
 	}
 
 	public IndexStatusDTO status(UUID repositoryId, UUID snapshotId) {
@@ -143,9 +147,30 @@ public class SnapshotIndexService {
 				index.getFilesSkipped(), index.getChunkCount(), index.getEmbeddedChunks(), index.getReusedEmbeddings(),
 				index.getNewEmbeddings(), index.getDetail(), index.getWarnings(), index.getRequestedAt(),
 				index.getStartedAt(), index.getCompletedAt(), vectorStore.name(),
-				index.getStatus().inFlight() ? IndexTimeEstimate.embeddingSeconds(aiProperties, index.getChunkCount()) : null,
+				estimateSeconds(index),
 				// Text search needs the chunks, not the embeddings: it opens once a running job has stored them
 				index.getStatus().searchable() || (index.getStatus() == IndexStatus.INDEXING && index.isChunksReady()));
+	}
+
+	/**
+	 * Time left for the embedding phase of a running job, from the chunks that still have no embedding. Embeddings
+	 * are stored under the content hash, so a re-index of unchanged code needs none (0), and the count shrinks while
+	 * the job runs. The count is taken for the model and version of the previous run, and only while that is still the
+	 * configured model; for a first index, or after a model change, every chunk counts.
+	 */
+	private Integer estimateSeconds(SnapshotIndex index) {
+		if (!index.getStatus().inFlight()) {
+			return null;
+		}
+		int stored = 0;
+		Integer chunkCount = index.getChunkCount();
+		String configured = IndexTimeEstimate.configuredModel(aiProperties);
+		if (chunkCount != null && chunkCount > 0 && configured != null && configured.equals(index.getEmbeddingModel())
+				&& index.getEmbeddingModelVersion() != null) {
+			stored = chunks.embeddedCount(index.getSnapshotId(), index.getRepositoryId(), index.getEmbeddingModel(),
+					index.getEmbeddingModelVersion());
+		}
+		return IndexTimeEstimate.embeddingSeconds(aiProperties, chunkCount, stored);
 	}
 
 }
