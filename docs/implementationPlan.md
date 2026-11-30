@@ -1867,7 +1867,7 @@ MVP 7 was executed without MVP 6. Everything below was **not built** and is **no
 **Exit criteria and matrix rows to tick afterwards:**
 - [ ] MVP 7 exit criteria "All screens of 7.0.1 implemented ..." and "Screens Stitch did not deliver ... (Investigation progress)" below
 - [ ] The `Agentic investigation works` row of the Cross-MVP matrix (its MVP 6 and MVP 7 cells were pre-filled before it was true; see the verification note under the matrix)
-- [ ] Appendix C.7 line "Investigations screens ... waiting for MVP 6"
+- [x] Appendix C.7 line "Investigations screens ... waiting for MVP 6" updated to say they were built with MVP 6 and what is still open
 
 **Left out for other reasons (not MVP 6 related):** the `.github/workflows/browser-check.yml` run in CI, the Docker rebuild check, a human side-by-side review of every screen, and the mixed-health provider / light-theme AI card review. They are listed in Step 7.14 and Appendix C.7.
 
@@ -2204,7 +2204,7 @@ After each MVP, verify that **all prior exit criteria still pass**:
 - **Visual regression tests** (screenshots of each screen in both themes) once the design is stable.
 
 **Found during MVP 7 (not scheduled):**
-- **Investigations screens (Step 7.13) and the investigation parts of Step 7.3** (types, history, hash-chained audit, export) are waiting for MVP 6; the routes exist as honest placeholders. The full checklist is in [MVP 7 hand-off](#mvp-7-hand-off-items-deferred-until-mvp-6-exists).
+- **Investigations screens (Step 7.13) and the investigation parts of Step 7.3** (types, history, hash-chained audit, export) were built with MVP 6. Still open: a human review of the three screens in both themes against the Stitch designs, the Docker run, and running `e2e/investigations-responsive.spec.ts` (see C.9). The checklist is in [MVP 7 hand-off](#mvp-7-hand-off-items-deferred-until-mvp-6-exists).
 - ~~**Primary language by share can mislead**~~ done (2026-11-29): for spring-petclinic the dashboard's primary language was CSS (54.4%, *Likely*) because the language detector measures bytes of every non-binary, non-documentation file, while Java was 27.5% (*Detected*). Fix: the primary language is now chosen among programming languages only (styles, markup, data and prose such as CSS, HTML, JSON, YAML, XML, Properties and Markdown are skipped, with a fallback when nothing else exists), and its share is rebased to programming languages (`PrimaryLanguage` in the backend summary, `lib/primaryLanguage.ts` in the report card; the two lists must stay in step). Java now reads about 88%. The *Technology Stack & Evidence* card shows two groups, programming languages and styles, markup and data, each adding up to 100% on its own with a basis line, and the second group has its own colour list. The detector's per-language shares and the capability matrix are unchanged, and its evidence text now says "of all analysed file bytes".
 - **Layers diagram failed once on first load** (2026-11-29, deployed instance): "Syntax error in text / The diagram could not be rendered", and it rendered after a reload; the API-flow and entity diagrams on the same page were fine. Suspect a first-render race in the lazy Mermaid load, not the generated source. Reproduce with the console open on the first load and fix or retry the render once.
 - **Per-analyzer progress while a run is active:** `executions` lists only analyzers that have started, so "N of M listed analyzers" cannot be a true percentage. Expose the planned analyzer list with the run.
