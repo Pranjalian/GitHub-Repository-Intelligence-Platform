@@ -280,7 +280,7 @@ flowchart TD
 
 #### Frontend structure and design system (MVP 7)
 
-The UI was rebuilt from the Google Stitch designs (`stitch_repointel_ui_platform/`). Implemented routes: `/`, `/repositories/new`, `/repositories/:id` (report; `?tab=overview|dependencies|code-quality|security|tests|architecture`, `?snapshot=`, `?run=`), `/repositories/:id/arch`, `/search`, `/qa`, `/impact`, `/repositories/:id/investigations` and `/investigations/:id[/audit]` (placeholders until MVP 6), `/settings/ai`, `/dev/components` (development builds only) and a designed "not found" page. The earlier planning routes `/tech`, `/structure`, `/deps`, `/quality`, `/security`, `/tests` and `/insights` were never built: those are report tabs.
+The UI was rebuilt from the Google Stitch designs (`stitch_repointel_ui_platform/`). Implemented routes: `/`, `/repositories/new`, `/repositories/:id` (report; `?tab=overview|dependencies|code-quality|security|tests|architecture`, `?snapshot=`, `?run=`), `/repositories/:id/arch`, `/search`, `/qa`, `/impact`, `/repositories/:id/investigations` and `/investigations/:id[/audit]` (MVP 6), `/settings/ai`, `/dev/components` (development builds only) and a designed "not found" page. The earlier planning routes `/tech`, `/structure`, `/deps`, `/quality`, `/security`, `/tests` and `/insights` were never built: those are report tabs.
 
 ```
 frontend/src
@@ -1556,3 +1556,13 @@ Targets as of this revision. Verify the current stable, mutually compatible vers
 - **Frontend.** `/login` outside the shell, `RequireSession` guard around the shell, `useSession` (TanStack Query), CSRF header and 401 handling in `api/client.ts`, user menu with Sign out in the header. With `authRequired=false` none of it is visible.
 - **Deployment.** The Vercel `/api` rewrite is a plain rewrite; the proxy function and shared secret of the first deployment draft are not used.
 
+
+
+## 22. MVP 6 as built (agentic investigations)
+
+- **Package** `agent` (domain, application, tools, api, infrastructure), on top of `ai`, `report`, `architecture`, `impact` and `rag` (deterministic search only). Nothing imports it; `PackageBoundaryTests` enforces this and that `agent.tools` never writes.
+- **No agent framework.** `AgentOrchestrator` is a fixed workflow; roles are methods in `SpecialistWorkflows` plus a tool allowlist in `AgentToolRegistry`. A model never selects tools; its follow-up proposals (`findings.for-file`, `search.symbol` only) go through the registry and refused ones are recorded as `REJECTED`.
+- **Data.** `agent_run` (budget copy, counters, report JSON, `ledger_hash`) and `agent_step` (JSON texts stored as `text` so the hash covers the stored bytes; `prev_hash`, `record_hash`). Deviation from the plan sketch: the hash chain and ledger are part of V10, not a later migration.
+- **Budgets** are copied onto the run when it is requested (`agent.types.*`): AI calls, tokens (reported, else estimated), tool invocations, wall-clock; cancellation is checked before each step. `AIGateway` returns a `GatewayResult.Usage` so tokens and cost are counted per run.
+- **Audit integrity** is a hash chain (SHA-256 over canonical JSON plus the previous hash, ledger hash at the end), verified on every read. It detects edits and deletions by someone without the code; it is not a signature.
+- **Executor** `agentRunExecutor` (bounded, default 2 runs, queue 10); runs interrupted by a restart are marked `FAILED`.

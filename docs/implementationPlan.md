@@ -1368,15 +1368,15 @@ Steps within an MVP are **sequential** unless marked as parallelizable. Cross-MV
 
 ### MVP 6: Exit Criteria Checklist
 
-- [ ] The MVP 7 hand-off list (investigation types, history, hash-chained audit, export, and the Step 7.13 screens) is done and ticked ([list](#mvp-7-hand-off-items-deferred-until-mvp-6-exists))
-- [ ] Multi-step investigation produces a consolidated, evidence-backed report
-- [ ] Specialist roles provide focused analysis
-- [ ] Per-task budgets enforced
-- [ ] Audit trail records all steps and evidence
-- [ ] Prompt-injection defence verified
-- [ ] Read-only: no write actions without human approval
-- [ ] All previous MVP features still work
-- [ ] README and API docs fully updated
+- [ ] The MVP 7 hand-off list (investigation types, history, hash-chained audit, export, and the Step 7.13 screens) is done and ticked ([list](#mvp-7-hand-off-items-deferred-until-mvp-6-exists)) (not ticked: backend and screens are done, but the axe and responsive checks and the human review are not)
+- [x] Multi-step investigation produces a consolidated, evidence-backed report (`InvestigationE2eTests`)
+- [x] Specialist roles provide focused analysis (`everySpecialistStatusFollowsTheDocumentedRule`)
+- [x] Per-task budgets enforced (calls, tokens, tool invocations and time: `InvestigationAiBudgetE2eTests`, `InvestigationToolBudgetE2eTests`)
+- [x] Audit trail records all steps and evidence (`theAuditTrailRecordsEveryStepAndTheExportContainsAllOfThem`)
+- [x] Prompt-injection defence verified (`injectedInstructionsInTheRepositoryNeverHijackTheModelOrTheTools`)
+- [x] Read-only: no write actions without human approval (`agentToolsNeverWrite`, registry tests, write invocations 0; no write action exists)
+- [x] All previous MVP features still work (full backend suite 915 tests and frontend 423 green apart from the three fixed and re-run failures; the Docker stack was not run: Docker is not installed here)
+- [x] README and API docs fully updated (README, OpenAPI, architecture section 22, overview 4f)
 
 ---
 
@@ -1545,9 +1545,9 @@ Small, additive, tested like any other backend change (Flyway migration numbered
 **Tests:**
 - [x] Repository list summary: correct for a Java repo, a generic repo, a repo with no completed run (null, not zeros) and one with a failed run; query count does not grow with page size
 - [x] Report: a category with no analyzer reports `null` counts; dependency count matches the dependencies endpoint
-- [ ] Investigation types reflect configured budgets; history is snapshot-scoped (no cross-commit leakage) (not done: needs MVP 6)
-- [ ] Hash chain: tampering with one stored step makes `chainVerified` false; export contains every step (not done: needs MVP 6)
-- [ ] Secrets never appear in the audit export (fixture with a planted secret) (not done: needs MVP 6)
+- [x] Investigation types reflect configured budgets; history is snapshot-scoped (no cross-commit leakage) (`historyIsScopedToOneCommitAndTypesShowTheConfiguredBudgets`)
+- [x] Hash chain: tampering with one stored step makes `chainVerified` false; export contains every step (`changingOneStoredStepIsDetected`, `AuditHasherTests`)
+- [x] Secrets never appear in the audit export (fixture with a planted secret) (injection E2E checks JSON, CSV, report and prompts)
 - [x] Insight refresh: `refresh: true` skips the cache, calls the provider again, replaces the cached answer, counts against the call budget and is recorded as a normal (non-cache) usage record; a refused or exhausted budget still serves nothing new (gateway and end-to-end tests; frontend test for the Regenerate button)
 - [x] OpenAPI documents all additions (the stats path is asserted; new fields are part of the generated schema)
 
@@ -1806,11 +1806,11 @@ Stitch: `repointel_investigations_start_history`, `repointel_investigations_fina
 5. **Step rows:** `#step`, offset time, specialist chip, tool name and engine, **DETERMINISTIC** or **AI specialist** badge, status (SUCCESS, WARN (n), FAILED), duration; two panes **Invocation inputs** (JSON, copy) and **Resolved evidence / inferred output** (text, evidence reference link such as `OWNERCONTROLLER.JAVA:98`, tokens). AI steps show the redacted prompt payload (model, temperature, prompt hash, evidence tokens), the synthesized output, tokens in / out, cache hit or miss and the context limit. Inputs and outputs shown are the stored, secret-redacted versions.
 
 **Tests:**
-- [ ] Unit: type cards show configured budgets; Start with AI off shows the deterministic note; history statuses including budget reached
-- [ ] Unit: progress list updates and cancel; budget-exceeded state
-- [ ] Unit: report with and without AI statements (deterministic vs AI styling), partial report, priority cards from data, "Not checked" KPI, export content
-- [ ] Unit: audit trail filters, pagination, AI vs deterministic rows, hash line only when verified, no raw secret in a fixture with a planted secret
-- [ ] Integration (frontend + mock API): start -> progress -> report -> audit trail navigation
+- [x] Unit: type cards show configured budgets; Start with AI off shows the deterministic note; history statuses including budget reached
+- [x] Unit: progress list updates and cancel; budget-exceeded state
+- [x] Unit: report with and without AI statements (deterministic vs AI styling), partial report, priority cards from data, "Not checked" KPI, export content
+- [x] Unit: audit trail filters, pagination, AI vs deterministic rows, hash line only when verified, no raw secret in a fixture with a planted secret
+- [x] Integration (frontend + mock API): start -> progress -> report -> audit trail navigation
 
 ---
 
@@ -1849,20 +1849,20 @@ Stitch: `repointel_investigations_start_history`, `repointel_investigations_fina
 MVP 7 was executed without MVP 6. Everything below was **not built** and is **not ticked** elsewhere in this plan. When MVP 6 (Steps 6.1 to 6.3) is implemented, do these as part of it (or immediately after it), then tick them here, in Step 7.3, in Step 7.13 and in the exit criteria below.
 
 **Backend (Step 7.3 item 4), after Step 6.1 / 6.2 exist:**
-- [ ] `GET /api/v1/investigations/types`: id, title, description, specialist roles and the **configured** budgets (max AI calls, tokens, tool invocations, wall-clock limit)
-- [ ] `GET /api/v1/repositories/{repositoryId}/snapshots/{snapshotId}/investigations`: history for one commit (type, requestedAt, status, specialist count, AI calls, tokens, cost when configured, duration, partial flag)
-- [ ] Audit integrity: `record_hash` per `agent_step` (SHA-256 over the canonical JSON of the step plus the previous step's hash), run-level `ledger_hash` set when the run ends; `GET /api/v1/investigations/{id}` returns `ledgerHash` and `chainVerified` (recomputed on read). Needs a Flyway migration on top of the MVP 6 `agent_step` table
-- [ ] `GET /api/v1/investigations/{id}/audit?format=json|csv` full export, next to the paged audit list the UI uses
-- [ ] Priority items expose `criteria` (each factor and value) and `score`
-- [ ] Tests: types reflect configured budgets; history is snapshot-scoped (no cross-commit leakage); tampering with one stored step makes `chainVerified` false and the export contains every step; secrets never appear in the audit export (planted-secret fixture)
+- [x] `GET /api/v1/investigations/types`: id, title, description, specialist roles and the **configured** budgets (max AI calls, tokens, tool invocations, wall-clock limit)
+- [x] `GET /api/v1/repositories/{repositoryId}/snapshots/{snapshotId}/investigations`: history for one commit (type, requestedAt, status, specialist count, AI calls, tokens, cost when configured, duration, partial flag)
+- [x] Audit integrity: `record_hash` per `agent_step` (SHA-256 over the canonical JSON of the step plus the previous step's hash), run-level `ledger_hash` set when the run ends; `GET /api/v1/investigations/{id}` returns `ledgerHash` and `chainVerified` (recomputed on read). Needs a Flyway migration on top of the MVP 6 `agent_step` table
+- [x] `GET /api/v1/investigations/{id}/audit?format=json|csv` full export, next to the paged audit list the UI uses
+- [x] Priority items expose `criteria` (each factor and value) and `score`
+- [x] Tests: types reflect configured budgets; history is snapshot-scoped (no cross-commit leakage); tampering with one stored step makes `chainVerified` false and the export contains every step; secrets never appear in the audit export (planted-secret fixture)
 
 **Frontend (Step 7.13), after the endpoints above exist:**
-- [ ] A. Start and history page at `/repositories/:id/investigations` (replaces the placeholder `InvestigationsPage`)
-- [ ] B. Investigation **progress** screen (no Stitch design; built from design-system parts): steps by specialist, Cancel, budget meters, budget-exceeded state
-- [ ] C. Report at `/investigations/:investigationId`
-- [ ] D. Audit trail at `/investigations/:investigationId/audit`
-- [ ] The Step 7.13 unit and integration tests (start -> progress -> report -> audit trail), axe checks in both themes, responsive checks, and the "no raw secret in the audit trail" test
-- [ ] Sidebar and header: the Investigations nav item and any "AI pill" wiring that the placeholder skipped; remove the placeholder text and the "needs MVP 6" notes in the README (UI tour, Known limitations) and `docs/architecture.md`
+- [x] A. Start and history page at `/repositories/:id/investigations` (replaces the placeholder `InvestigationsPage`)
+- [x] B. Investigation **progress** screen (no Stitch design; built from design-system parts): steps by specialist, Cancel, budget meters, budget-exceeded state
+- [x] C. Report at `/investigations/:investigationId`
+- [x] D. Audit trail at `/investigations/:investigationId/audit`
+- [ ] The Step 7.13 unit and integration tests (start -> progress -> report -> audit trail) and the "no raw secret in the audit trail" test are done (`Investigations.test.tsx`, 20 tests); axe checks in both themes and responsive checks are NOT done (not ticked)
+- [x] Sidebar and header (the nav item already existed; placeholder removed, README and architecture updated): the Investigations nav item and any "AI pill" wiring that the placeholder skipped; remove the placeholder text and the "needs MVP 6" notes in the README (UI tour, Known limitations) and `docs/architecture.md`
 
 **Exit criteria and matrix rows to tick afterwards:**
 - [ ] MVP 7 exit criteria "All screens of 7.0.1 implemented ..." and "Screens Stitch did not deliver ... (Investigation progress)" below
@@ -2213,6 +2213,17 @@ After each MVP, verify that **all prior exit criteria still pass**:
 - **Run the browser check in CI** against Docker Compose (`.github/workflows/browser-check.yml` exists but has not been run in Actions) and add screenshot baselines.
 - ~~**Refresh on insight**~~ done: `refresh: true` on the insight request and a Regenerate button on the AI card (Step 7.3 item 5).
 - **Mixed-health provider and light-theme card review** need a human pass against the Stitch spec sheet.
+
+### C.9 MVP 6 follow-ups (investigations)
+
+**Status:** recommended, not scheduled.
+- Docker run and a human review of the three screens in both themes (not possible on the build machine); add them to the Playwright check.
+- axe and responsive checks for the investigation pages (Step 7.13 tests not done).
+- Source excerpts in the specialist AI steps (today only the synthesis gets a few).
+- A progress stream (SSE) instead of 1.5 s polling; per-user or per-window budgets.
+- Sign the ledger hash (a key) if the audit must resist someone who can rewrite the database.
+- Report-level pagination of specialist items and a "compare two investigations" view.
+- Tuning the scoring weights on real change history (as C.6 for impact).
 
 ### C.8 MVP 8 follow-ups (login)
 

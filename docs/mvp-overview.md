@@ -438,6 +438,17 @@ Full detail, deviations and verification: [mvp8-completion-report.md](mvp8-compl
 
 ---
 
+## 4f. MVP 6 steps: Agentic investigations (read-only, budgeted, audited)
+
+| Step | What it does |
+|---|---|
+| 6.1 Workflow engine | `agent` package: `AgentOrchestrator` runs scope confirmation, eight specialists (`SpecialistWorkflows`), correlation and ranking (`RiskCorrelator`), an optional AI synthesis and `ReportAssembler`. Tools are read-only wrappers of existing services (`ReadTools`), authorised per role by `AgentToolRegistry`. Migration V10 adds `agent_run` and `agent_step` |
+| 6.2 API and audit | `InvestigationService` and `InvestigationController`: types with configured budgets, start (202), history per commit, status and report, cancel, paged steps, JSON/CSV export; every step hash-chained (`AuditHasher`), `chainVerified` recomputed on read |
+| 6.3 Tests | unit (hash chain, registry, ranking), E2E with WireMock (consolidated report, budgets, audit, injection, cancel, AI off) |
+| 7.13 Screens | start and history, progress, report, audit trail (`frontend/src/components/investigations`) |
+
+Flow: start -> queued on `agentRunExecutor` -> scope.confirm -> for each specialist: tools (counted, timed, recorded) then at most one AI interpretation (gateway, budgeted) -> follow-ups the model proposed are validated against the allowlist -> rank risks -> synthesis -> report and ledger hash -> `COMPLETED`, `BUDGET_REACHED` (partial), `CANCELLED` or `FAILED`.
+
 ## 5. Tools
 
 | Area | Tool | Used for | Since |
