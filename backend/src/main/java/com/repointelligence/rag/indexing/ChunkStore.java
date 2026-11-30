@@ -67,6 +67,20 @@ public class ChunkStore {
 		});
 	}
 
+	/** Values of one filterable column with their chunk counts, largest first (nulls are not a choice). */
+	public List<com.repointelligence.rag.api.SearchFacetsDTO.Facet> facet(UUID snapshotId, UUID repositoryId,
+			String column, int limit) {
+		// the column name is never taken from a request: only these three are allowed
+		if (!List.of("language", "module_path", "file_type").contains(column)) {
+			throw new IllegalArgumentException("Not a facet column: " + column);
+		}
+		return jdbc.query("SELECT " + column + " AS value, count(*) AS n FROM code_chunk WHERE snapshot_id = ? "
+				+ "AND repository_id = ? AND " + column + " IS NOT NULL GROUP BY " + column
+				+ " ORDER BY n DESC, value LIMIT ?",
+				(rs, row) -> new com.repointelligence.rag.api.SearchFacetsDTO.Facet(rs.getString("value"), rs.getLong("n")),
+				snapshotId, repositoryId, limit);
+	}
+
 	public int count(UUID snapshotId, UUID repositoryId) {
 		Integer count = jdbc.queryForObject("SELECT count(*) FROM code_chunk WHERE snapshot_id = ? AND repository_id = ?",
 				Integer.class, snapshotId, repositoryId);

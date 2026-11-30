@@ -57,16 +57,16 @@ function StepRow({ step }: { step: AuditStep }) {
         <span className="ml-auto font-mono text-body-sm text-muted">{formatDuration(step.durationMs) ?? '0 ms'}</span>
       </div>
       <div className="mt-2 grid gap-3 lg:grid-cols-2">
-        <section aria-label={`Invocation inputs of step ${step.ordinal}`}>
+        <section aria-label={`Invocation inputs of step ${step.ordinal}`} className="min-w-0">
           <div className="flex items-center justify-between">
             <h3 className="font-mono text-label-sm uppercase tracking-wider text-muted">Invocation inputs</h3>
             <CopyButton value={pretty(step.inputs)} label="Copy inputs" labelOnly compact />
           </div>
-          <pre className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap break-words rounded bg-raised p-2 font-mono text-code-md">{pretty(step.inputs)}</pre>
+          <pre className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap [overflow-wrap:anywhere] rounded bg-raised p-2 font-mono text-code-md">{pretty(step.inputs)}</pre>
         </section>
-        <section aria-label={`Resolved evidence of step ${step.ordinal}`}>
+        <section aria-label={`Resolved evidence of step ${step.ordinal}`} className="min-w-0">
           <h3 className="font-mono text-label-sm uppercase tracking-wider text-muted">Resolved evidence / inferred output</h3>
-          <p className="mt-1 whitespace-pre-wrap break-words text-body-md">{step.outputText ?? 'No text output.'}</p>
+          <p className="mt-1 whitespace-pre-wrap [overflow-wrap:anywhere] text-body-md">{step.outputText ?? 'No text output.'}</p>
           {step.evidence.length > 0 && (
             <ul className="mt-1 flex flex-wrap gap-1.5">
               {step.evidence.slice(0, 8).map((e, i) => (

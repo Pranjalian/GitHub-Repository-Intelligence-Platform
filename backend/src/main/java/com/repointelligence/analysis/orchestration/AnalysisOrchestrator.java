@@ -5,6 +5,8 @@ import com.repointelligence.analysis.capability.CapabilityRow;
 import com.repointelligence.analysis.capability.ExecutionOutcome;
 import com.repointelligence.analysis.domain.AnalysisRun;
 import com.repointelligence.analysis.infrastructure.persistence.AnalysisRunRepository;
+import com.repointelligence.analysis.events.RunEvent;
+import com.repointelligence.analysis.events.RunEventLog;
 import com.repointelligence.analysis.registry.AnalyzerRegistry;
 import com.repointelligence.analysis.spi.AnalysisContext;
 import com.repointelligence.analysis.spi.Analyzer;
@@ -78,11 +80,25 @@ public class AnalysisOrchestrator {
 
 	private final TransactionTemplate transaction;
 
+	private final RunEventLog events;
+
+	/** Without a live log (the events go nowhere): used by tests that build the orchestrator by hand. */
 	public AnalysisOrchestrator(AnalysisJobProperties jobProperties, Clock clock, IngestionService ingestion,
 			WorkspaceManager workspaces, AnalyzerRegistry registry, CapabilityMatrixBuilder matrixBuilder,
 			AnalyzerSettings settings, AnalysisResultWriter writer, RunCancellationRegistry cancellations,
 			IsolatedRunner runner, AnalysisRunRepository runs, FileRecordRepository files,
 			PlatformTransactionManager transactionManager) {
+		this(jobProperties, clock, ingestion, workspaces, registry, matrixBuilder, settings, writer, cancellations,
+				runner, runs, files, transactionManager, new RunEventLog(clock));
+	}
+
+	@org.springframework.beans.factory.annotation.Autowired
+	public AnalysisOrchestrator(AnalysisJobProperties jobProperties, Clock clock, IngestionService ingestion,
+			WorkspaceManager workspaces, AnalyzerRegistry registry, CapabilityMatrixBuilder matrixBuilder,
+			AnalyzerSettings settings, AnalysisResultWriter writer, RunCancellationRegistry cancellations,
+			IsolatedRunner runner, AnalysisRunRepository runs, FileRecordRepository files,
+			PlatformTransactionManager transactionManager, RunEventLog events) {
+		this.events = events;
 		this.jobProperties = jobProperties;
 		this.clock = clock;
 		this.ingestion = ingestion;
@@ -112,6 +128,7 @@ public class AnalysisOrchestrator {
 				log.info("Run {} is no longer queued (cancelled or already taken); skipping", runId);
 				return;
 			}
+			note(runId, RunEvent.Level.INFO, "Analysis started", "STARTED", null);
 			RunInfo info = transaction.execute(status -> loadRunInfo(runId));
 			snapshotId = info.snapshotId();
 			MDC.put("snapshotId", snapshotId.toString());
@@ -120,6 +137,8 @@ public class AnalysisOrchestrator {
 			IngestionResult ingested = ingestion.ingest(runId);
 			if (!ingested.succeeded()) {
 				log.info("Ingestion ended with {}: {}", ingested.status(), ingested.failureReason());
+				note(runId, RunEvent.Level.ERROR, "Ingestion ended with " + ingested.status()
+						+ (ingested.failureReason() == null ? "" : ": " + ingested.failureReason()), "FINISHED", null);
 				return;
 			}
 			if (cancel.isCancelled()) {
@@ -153,6 +172,8 @@ public class AnalysisOrchestrator {
 			.stream()
 			.map(AnalysisOrchestrator::toFileInfo)
 			.toList());
+		note(runId, RunEvent.Level.INFO, "Ingested " + fileInfos.size() + " files", "INGESTED",
+				Map.of("files", fileInfos.size()));
 		AnalysisContext detectionContext = new AnalysisContext(info.repositoryRef(), snapshotId, runId,
 				info.commitSha(), workspaces.view(snapshotId), fileInfos, List.of(), settings, deadline, cancel);
 
@@ -165,6 +186,8 @@ public class AnalysisOrchestrator {
 		}
 		List<DetectedTechnology> technologies = TechnologyMerger.merge(detected);
 		writer.saveTechnologies(snapshotId, runId, technologies);
+		note(runId, RunEvent.Level.INFO, "Detected " + technologies.size() + " technologies", "DETECTED",
+				Map.of("technologies", technologies.size()));
 
 		// 2. which analyzers apply, and the initial capability matrix
 		AnalysisContext context = detectionContext.withTechnologies(technologies);
@@ -192,6 +215,10 @@ public class AnalysisOrchestrator {
 				}
 			}
 		}
+
+		note(runId, RunEvent.Level.INFO, runnable.size() + " analyzers will run"
+				+ (unavailable > 0 ? " (" + unavailable + " unavailable)" : ""), "PLANNED",
+				Map.of("planned", runnable.size(), "unavailable", unavailable));
 
 		// 3. analyzers, isolated, results stored as each one finishes
 		Map<String, ExecutionOutcome> outcomes = new HashMap<>();
@@ -279,7 +306,47 @@ public class AnalysisOrchestrator {
 			}
 			ran.add(finalStatus);
 			outcomes.put(outcome.id(), new ExecutionOutcome(finalStatus, reason));
+			noteAnalyzer(context.runId(), outcome, finalStatus, reason);
 		});
+	}
+
+	/** A phase line of the run's live log (see {@link RunEventLog}); never affects the analysis. */
+	private void note(UUID runId, RunEvent.Level level, String message, String status, Map<String, Integer> counts) {
+		try {
+			events.publish(runId, RunEvent.Kind.RUN, level, message, null, status, null, counts);
+		}
+		catch (RuntimeException ex) {
+			log.debug("Could not publish a run event", ex);
+		}
+	}
+
+	/** One analyzer's result line: id, status and counts only, never the analyzer's own output. */
+	private void noteAnalyzer(UUID runId, IsolatedRunner.Outcome<AnalyzerResult> outcome, ExecutionStatus status,
+			String reason) {
+		try {
+			Map<String, Integer> counts = new HashMap<>();
+			AnalyzerResult result = outcome.value();
+			if (result != null && outcome.status() == ExecutionStatus.COMPLETED) {
+				counts.put("findings", result.findings().size());
+				counts.put("dependencies", result.dependencies().size());
+				counts.put("modules", result.modules().size());
+				counts.put("tests", result.testRecords().size());
+				counts.values().removeIf(n -> n == 0);
+			}
+			RunEvent.Level level = switch (status) {
+				case FAILED, TIMED_OUT -> RunEvent.Level.ERROR;
+				case COMPLETED, NOT_ANALYZED -> RunEvent.Level.INFO;
+				default -> RunEvent.Level.WARN;
+			};
+			Long duration = outcome.startedAt() == null || outcome.completedAt() == null ? null
+					: java.time.Duration.between(outcome.startedAt(), outcome.completedAt()).toMillis();
+			events.publish(runId, RunEvent.Kind.ANALYZER, level,
+					outcome.id() + ": " + status + (reason == null || reason.isBlank() ? "" : " - " + reason),
+					outcome.id(), status.name(), duration, counts);
+		}
+		catch (RuntimeException ex) {
+			log.debug("Could not publish an analyzer event", ex);
+		}
 	}
 
 	private static void store(Runnable action) {
@@ -311,6 +378,9 @@ public class AnalysisOrchestrator {
 			run.setFailureReason(failureReason);
 			run.setCompletedAt(clock.instant());
 		});
+		note(runId, status == RunStatus.FAILED ? RunEvent.Level.ERROR
+				: status == RunStatus.COMPLETED ? RunEvent.Level.INFO : RunEvent.Level.WARN,
+				"Analysis finished: " + status, "FINISHED", null);
 	}
 
 	/** Last resort: whatever went wrong, the run must not stay "running". */

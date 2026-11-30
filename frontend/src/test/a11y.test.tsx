@@ -1,9 +1,11 @@
 import { QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { axe } from 'vitest-axe'
 import { describe, expect, it, vi } from 'vitest'
+import LiveLog from '../components/analysis/LiveLog'
 import MainLayout from '../components/layout/MainLayout'
 import { ThemeProvider } from '../lib/theme'
 import AddRepositoryPage from '../pages/AddRepositoryPage'
@@ -151,6 +153,49 @@ describe.each(['dark', 'light'])('accessibility (axe), %s theme', (theme) => {
     const { container } = renderInShell('/settings/ai', <AISettingsPage />, '/settings/ai')
     await screen.findByText(/AI Insights:/)
     await expectNoViolations(container)
+  })
+
+  it('dashboard with the Remove confirmation open', async () => {
+    setup()
+    const { container } = renderInShell('/', <DashboardPage />, '/')
+    await userEvent.click(await screen.findByRole('button', { name: 'Remove octo/demo' }))
+    await screen.findByRole('alertdialog')
+    await expectNoViolations(container)
+  })
+
+  it('live log of a run', async () => {
+    setup()
+    class Source {
+      static CLOSED = 2
+      static instances: Source[] = []
+      readyState = 1
+      onopen: (() => void) | null = null
+      onerror: (() => void) | null = null
+      listeners: ((m: MessageEvent<string>) => void)[] = []
+      constructor() {
+        Source.instances.push(this)
+      }
+      addEventListener(_type: string, listener: (m: MessageEvent<string>) => void) {
+        this.listeners.push(listener)
+      }
+      close() {}
+    }
+    vi.stubGlobal('EventSource', Source)
+    try {
+      const { container } = render(<LiveLog runId="r1" />)
+      const event = (seq: number, level: string, message: string) => ({ data: JSON.stringify({ seq, at: '2026-11-30T10:00:00Z', kind: 'ANALYZER', level, message, analyzerId: 'x', status: 'COMPLETED', durationMs: 12, counts: { findings: 2 } }) }) as MessageEvent<string>
+      act(() => {
+        for (const listener of Source.instances[0].listeners) {
+          listener(event(1, 'INFO', 'pmd: COMPLETED'))
+          listener(event(2, 'WARN', 'jacoco: NOT_CONFIGURED'))
+          listener(event(3, 'ERROR', 'semgrep: FAILED'))
+        }
+      })
+      await screen.findByText('semgrep: FAILED')
+      await expectNoViolations(container)
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   it('not found', async () => {

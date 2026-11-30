@@ -3,6 +3,7 @@ package com.repointelligence.rag.retrieval;
 import com.repointelligence.common.exception.BadRequestException;
 import com.repointelligence.rag.RagProperties;
 import com.repointelligence.rag.api.IndexStatusDTO;
+import com.repointelligence.rag.api.SearchFacetsDTO;
 import com.repointelligence.rag.api.SearchResponseDTO;
 import com.repointelligence.rag.api.SearchResultDTO;
 import com.repointelligence.rag.chunking.ChunkType;
@@ -30,6 +31,8 @@ public class SearchService {
 		.compile("[A-Za-z_$][A-Za-z0-9_$]*(?:[.#][A-Za-z_$][A-Za-z0-9_$]*)*");
 
 	static final int MAX_QUERY = 500;
+
+	static final int FACET_LIMIT = 200;
 
 	private final RagScopes scopes;
 
@@ -67,6 +70,19 @@ public class SearchService {
 		IndexStatusDTO index = indexes.status(repositoryId, snapshotId);
 		return kind.equals("symbol") ? symbol(scope, query.trim(), filter, max, index)
 				: text(scope, query, filter, max, index);
+	}
+
+	/** The languages, modules and file types present in the snapshot's index, for the filter controls. */
+	public SearchFacetsDTO facets(UUID repositoryId, UUID snapshotId) {
+		RagScope scope = scopes.resolve(repositoryId, snapshotId);
+		UUID snapshot = scope.snapshotId();
+		UUID repository = scope.repositoryId();
+		if (chunks.count(snapshot, repository) == 0) {
+			return new SearchFacetsDTO(false, List.of(), List.of(), List.of());
+		}
+		return new SearchFacetsDTO(true, chunks.facet(snapshot, repository, "language", FACET_LIMIT),
+				chunks.facet(snapshot, repository, "module_path", FACET_LIMIT),
+				chunks.facet(snapshot, repository, "file_type", FACET_LIMIT));
 	}
 
 	private SearchResponseDTO text(RagScope scope, String query, ChunkFilter filter, int max, IndexStatusDTO index) {

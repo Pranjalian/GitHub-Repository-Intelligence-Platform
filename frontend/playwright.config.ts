@@ -9,7 +9,12 @@ export default defineConfig({
   testDir: './e2e',
   timeout: 60_000,
   retries: 0,
-  reporter: [['list']],
+  // every check shares one running stack, and some (the live log starts an analysis) change it: run files one by one
+  fullyParallel: false,
+  workers: 1,
+  reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : [['list']],
+  // one baseline per platform (see e2e/visual.spec.ts); a failing comparison keeps expected, actual and diff images
+  snapshotPathTemplate: '{testDir}/__screenshots__/{testFileName}/{arg}-{platform}{ext}',
   use: {
     baseURL: process.env.E2E_BASE_URL ?? 'http://localhost:5173',
     viewport: { width: 1440, height: 900 },

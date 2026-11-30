@@ -1,5 +1,6 @@
 import type { AnalysisMethod, Finding } from '../../types/api'
 import InsightPanel from '../ai/InsightPanel'
+import Badge from '../ui/Badge'
 import CodeBlock from '../ui/CodeBlock'
 import { IconButton } from '../ui/Button'
 import ConfidenceBadge from '../ui/ConfidenceBadge'
@@ -102,6 +103,20 @@ export default function FindingDetailPanel({
         <section aria-label="Evidence excerpt" className="space-y-1">
           <h4 className="font-mono text-label-sm uppercase tracking-wider text-muted">Evidence excerpt{range ? ` · ${range}` : ''}</h4>
           <CodeBlock code={excerpt} startLine={finding.startLine ?? 1} highlight={finding.startLine != null ? [finding.startLine] : []} />
+        </section>
+      )}
+
+      {finding.tags && (finding.tags.cwe.length > 0 || finding.tags.owasp.length > 0) && (
+        <section aria-label="Standards tags" className="space-y-1">
+          <h4 className="font-mono text-label-sm uppercase tracking-wider text-muted">Standards (mapped from the rule)</h4>
+          <div className="flex flex-wrap gap-1">
+            {finding.tags.cwe.map((cwe) => (
+              <Badge key={cwe} tone="neutral">{cwe}</Badge>
+            ))}
+            {finding.tags.owasp.map((owasp) => (
+              <Badge key={owasp} tone="neutral">{owasp}</Badge>
+            ))}
+          </div>
         </section>
       )}
 

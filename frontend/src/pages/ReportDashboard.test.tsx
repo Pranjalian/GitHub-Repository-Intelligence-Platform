@@ -240,6 +240,31 @@ describe('report dashboard', () => {
     expect(within(row).getByText('jwt_secret = "eyJhbGci...****"')).toBeInTheDocument()
   })
 
+  it('Security: shows the mapped CWE/OWASP tags, filters by OWASP category and offers a SARIF download for the filters', async () => {
+    stub(javaSections, [finding({ id: 's', category: 'SECURITY', analyzerId: 'generic-secret-scan-analyzer', ruleId: 'aws-access-key-id', title: 'AWS key', tags: { cwe: ['CWE-798'], owasp: ['A07:2021-Identification and Authentication Failures'] } })])
+    renderDashboard('?tab=security')
+
+    const detail = await screen.findByRole('complementary', { name: 'Finding detail' })
+    const tags = within(detail).getByRole('region', { name: 'Standards tags' })
+    expect(within(tags).getByText('CWE-798')).toBeInTheDocument()
+    expect(within(tags).getByText('A07:2021-Identification and Authentication Failures')).toBeInTheDocument()
+
+    const link = screen.getByRole('link', { name: /Export SARIF/ })
+    expect(link.getAttribute('href')).toContain('/findings/export?format=sarif')
+    expect(link.getAttribute('href')).toContain('category=SECURITY')
+    expect(link.getAttribute('href')).not.toContain('owasp=')
+
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'OWASP Top 10' }), 'A07')
+    await waitFor(() => expect(screen.getByRole('link', { name: /Export SARIF/ }).getAttribute('href')).toContain('owasp=A07'))
+  })
+
+  it('the OWASP filter is offered on the Security tab only', async () => {
+    stub(javaSections, [finding()])
+    renderDashboard('?tab=code-quality')
+    await screen.findByRole('complementary', { name: 'Finding detail' })
+    expect(screen.queryByRole('combobox', { name: 'OWASP Top 10' })).toBeNull()
+  })
+
   it('drawer: previous / next, and Esc closes it', async () => {
     stub(javaSections, [finding({ id: 'a', title: 'First' }), finding({ id: 'b', fingerprint: 'fp-b', title: 'Second' })])
     renderDashboard('?tab=code-quality')

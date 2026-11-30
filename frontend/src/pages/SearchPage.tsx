@@ -6,7 +6,7 @@ import SearchResultsList from '../components/rag/SearchResultsList'
 import SnapshotPageFrame from '../components/rag/SnapshotPageFrame'
 import { Badge, Button, EmptyState, Input, SegmentedControl, Select } from '../components/ui'
 import { Notice, SkeletonRows, UnavailableState } from '../components/ui/Layout'
-import { useIndexStatus, useSearch } from '../hooks/queries'
+import { useIndexStatus, useSearch, useSearchFacets } from '../hooks/queries'
 import { isIndexInFlight, isIndexSearchable, type SearchParams, type SearchType } from '../types/api'
 
 const FILE_TYPES = ['', 'SOURCE', 'TEST', 'CONFIG', 'BUILD', 'DOCS', 'RESOURCE']
@@ -19,6 +19,29 @@ export default function SearchPage() {
     <SnapshotPageFrame title="Code Search" subtitle="deterministic: no AI model is involved">
       {({ repositoryId, snapshotId, commitSha }) => <SearchView repositoryId={repositoryId} snapshotId={snapshotId} commitSha={commitSha} />}
     </SnapshotPageFrame>
+  )
+}
+
+/**
+ * A filter offering what the index really contains (with chunk counts). Before the snapshot is indexed there is
+ * nothing to list, so it stays a text box (symbol search works without an index). A value already in the address
+ * that is not in the list stays selectable, so a shared link keeps its filter.
+ */
+function FacetFilter({ label, any, value, options, onChange }: { label: string; any: string; value: string; options: { value: string; count: number }[]; onChange: (value: string) => void }) {
+  if (options.length === 0) {
+    return <Input aria-label={label} placeholder={`${label}: any`} value={value} onChange={(e) => onChange(e.target.value)} className="w-32" />
+  }
+  const known = options.some((o) => o.value === value)
+  return (
+    <Select label={label} value={value} onChange={(e) => onChange(e.target.value)}>
+      <option value="">{any}</option>
+      {value !== '' && !known && <option value={value}>{value}</option>}
+      {options.map((o) => (
+        <option key={o.value} value={o.value}>
+          {o.value} ({o.count})
+        </option>
+      ))}
+    </Select>
   )
 }
 
@@ -40,6 +63,7 @@ function SearchView({ repositoryId, snapshotId, commitSha }: { repositoryId: str
   const activeType: SearchType = textBlocked ? 'symbol' : type
   const params: SearchParams | null = q ? { q, type: activeType, language, module, fileType } : null
   const search = useSearch(repositoryId, snapshotId, params)
+  const facets = useSearchFacets(repositoryId, snapshotId, index.data?.status)
 
   function set(next: Record<string, string>) {
     const copy = new URLSearchParams(urlParams)
@@ -92,8 +116,8 @@ function SearchView({ repositoryId, snapshotId, commitSha }: { repositoryId: str
           </Button>
         </div>
         <div className="flex flex-wrap items-center gap-2 text-body-md">
-          <Input aria-label="Language" placeholder="Lang: any" value={language} onChange={(e) => set({ lang: e.target.value })} className="w-32" />
-          <Input aria-label="Module" placeholder="Module: any" value={module} onChange={(e) => set({ module: e.target.value })} className="w-32" />
+          <FacetFilter label="Language" any="Any language" value={language} options={facets.data?.indexed ? facets.data.languages : []} onChange={(value) => set({ lang: value })} />
+          <FacetFilter label="Module" any="Any module" value={module} options={facets.data?.indexed ? facets.data.modules : []} onChange={(value) => set({ module: value })} />
           <Select label="File type" value={fileType} onChange={(e) => set({ ftype: e.target.value })}>
             {FILE_TYPES.map((value) => (
               <option key={value} value={value}>

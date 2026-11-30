@@ -43,10 +43,36 @@ public class ReportController {
 			@RequestParam(required = false) Severity severity, @RequestParam(required = false) String module,
 			@RequestParam(required = false) String file, @RequestParam(required = false) String analyzer,
 			@RequestParam(required = false) String q, @RequestParam(required = false) String sort,
+			@io.swagger.v3.oas.annotations.Parameter(description = "OWASP Top 10 (2021) category code, for example A03. Tags are mapped by this platform from the rule, not reported by the scanner.") @RequestParam(required = false) String owasp,
 			@RequestParam(defaultValue = "0") @Min(0) int page,
 			@RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
-		return service.findings(repositoryId, snapshotId, category, severity, module, file, analyzer, q, sort, page,
-				size);
+		return service.findings(repositoryId, snapshotId, category, severity, module, file, analyzer, q, sort, owasp,
+				page, size);
+	}
+
+	@Operation(summary = "Export findings as SARIF 2.1.0",
+			description = "The same filters as the findings list, returned as a downloadable SARIF file (application/sarif+json) that GitHub code scanning and most IDEs can open. Carries CWE and OWASP tags mapped by this platform; evidence excerpts are not included.")
+	@GetMapping("/snapshots/{snapshotId}/findings/export")
+	public org.springframework.http.ResponseEntity<java.util.Map<String, Object>> exportFindings(
+			@PathVariable UUID repositoryId, @PathVariable UUID snapshotId,
+			@RequestParam(defaultValue = "sarif") String format,
+			@RequestParam(required = false) AnalysisCategory category,
+			@RequestParam(required = false) Severity severity, @RequestParam(required = false) String module,
+			@RequestParam(required = false) String file, @RequestParam(required = false) String analyzer,
+			@RequestParam(required = false) String q, @RequestParam(required = false) String sort,
+			@RequestParam(required = false) String owasp) {
+		if (!"sarif".equalsIgnoreCase(format)) {
+			throw new com.repointelligence.common.exception.BadRequestException(
+					"format must be sarif (the only supported export format).");
+		}
+		ReportService.SarifExport export = service.exportSarif(repositoryId, snapshotId, category, severity, module,
+				file, analyzer, q, sort, owasp);
+		return org.springframework.http.ResponseEntity.ok()
+			.contentType(org.springframework.http.MediaType.parseMediaType("application/sarif+json"))
+			.header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION,
+					"attachment; filename=\"" + export.fileName() + "\"")
+			.header("X-Finding-Count", String.valueOf(export.findingCount()))
+			.body(export.log());
 	}
 
 	@Operation(summary = "Dependency inventory of a snapshot", description = "vulnerable=false means 'not known to be vulnerable', never 'safe'.")

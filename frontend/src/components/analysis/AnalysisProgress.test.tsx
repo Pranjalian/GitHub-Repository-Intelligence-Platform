@@ -82,7 +82,7 @@ describe('AnalysisProgress', () => {
     )
     renderProgress()
     expect(await screen.findByLabelText('Analyzer counts')).toHaveTextContent('5 Configured · 1 Completed · 1 Running · 1 Failed · 1 Not configured')
-    expect(screen.getByText('3 of 5 listed analyzers finished')).toBeInTheDocument()
+    expect(screen.getByText('3 of 5 planned analyzers finished')).toBeInTheDocument()
     expect(screen.getByText('5.2s')).toBeInTheDocument()
     // the failed trace is hidden until expanded, and shows only the summary
     expect(screen.queryByText('PMD crashed: token [REDACTED]')).toBeNull()
@@ -102,6 +102,19 @@ describe('AnalysisProgress', () => {
     const row = (await screen.findByText('x')).closest('tr')!
     expect(row).toHaveTextContent('—')
     expect(row.textContent).not.toMatch(/\b0\b/)
+  })
+
+  it('uses the backend plan as the exact total, and says so while the plan is still being decided', async () => {
+    const executions = [exec({ analyzerId: 'a', status: 'COMPLETED' }), exec({ analyzerId: 'b', status: 'NOT_ANALYZED' })]
+    const planned = run('ANALYZING', { phase: 'ANALYZING', executions, plan: { resolved: true, detectors: ['t1'], analyzers: ['a', 'b', 'c'] } })
+    // c is planned but its row is not visible yet: the total is the plan (3), not the listed rows (2)
+    expect(aggregateProgress(planned)).toEqual({ done: 1, total: 3 })
+    // before detection has decided, nothing is measured and the page says what is happening
+    const detecting = run('ANALYZING', { phase: 'DETECTING', executions: [], plan: { resolved: false, detectors: ['t1', 't2'], analyzers: [] } })
+    expect(aggregateProgress(detecting)).toBeNull()
+    server.use(http.get(RUN_URL, () => HttpResponse.json(detecting)))
+    renderProgress()
+    expect(await screen.findByText(/Detecting technologies \(2 detectors\); the analyzer plan is decided next/)).toBeInTheDocument()
   })
 
   it('aggregate progress is only measured while analyzers run', () => {

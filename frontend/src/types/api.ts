@@ -143,6 +143,14 @@ export interface AnalysisRun {
   completedAt: string | null
   phase: RunPhase
   executions: Execution[]
+  plan?: RunPlan
+}
+
+/** What a run is going to do: detectors from the start, analyzers once detection has decided which apply. */
+export interface RunPlan {
+  resolved: boolean
+  detectors: string[]
+  analyzers: string[]
 }
 
 export interface Evidence {
@@ -250,6 +258,8 @@ export interface Finding {
   sourceUrl: string | null
   suggestedNextStep: string | null
   fingerprint: string
+  /** CWE and OWASP Top 10 (2021) tags mapped by the platform from the rule (not reported by the scanner). */
+  tags?: { cwe: string[]; owasp: string[] }
 }
 
 export type VulnerabilityStatus = 'NOT_CHECKED' | 'NOT_CHECKABLE' | 'NO_KNOWN_VULNERABILITIES' | 'VULNERABLE'
@@ -317,6 +327,8 @@ export interface FindingFilters {
   analyzer?: string
   /** Case-insensitive text over title, rule id and path (server side). */
   q?: string
+  /** OWASP Top 10 (2021) category code such as A03. */
+  owasp?: string
   sort?: 'severity' | 'file' | 'category' | 'rule'
   page?: number
   size?: number
@@ -638,6 +650,14 @@ export const isIndexSearchable = (status: IndexState | undefined | null) =>
   status === 'COMPLETED' || status === 'COMPLETED_WITH_WARNINGS'
 
 export type SearchType = 'text' | 'symbol'
+
+/** What a snapshot's search index contains (languages, modules, file types with chunk counts). */
+export interface SearchFacets {
+  indexed: boolean
+  languages: { value: string; count: number }[]
+  modules: { value: string; count: number }[]
+  fileTypes: { value: string; count: number }[]
+}
 
 export interface SearchParams {
   q: string

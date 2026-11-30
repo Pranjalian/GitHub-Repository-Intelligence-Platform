@@ -10,6 +10,7 @@ import type {
   InsightRequest,
   QuestionAnswer,
   QuestionRequest,
+  SearchFacets,
   SearchParams,
   SearchResponse,
   SymbolPickerResponse,
@@ -35,6 +36,10 @@ export const analyzeRepository = (url: string, forceRescan: boolean) =>
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ url, forceRescan }),
   })
+
+/** Erases everything the platform stored for a repository (204). Nothing on GitHub is touched. */
+export const deleteRepository = (repositoryId: string) =>
+  apiFetch<void>(`/api/v1/repositories/${repositoryId}`, { method: 'DELETE' })
 
 export const listRepositories = (page = 0, size = 20) =>
   apiFetch<PageResponse<Repository>>(`/api/v1/repositories?page=${page}&size=${size}`)
@@ -73,6 +78,15 @@ const snapshotBase = (repositoryId: string, snapshotId: string) =>
 
 export const getFindings = (repositoryId: string, snapshotId: string, filters: FindingFilters) =>
   apiFetch<PageResponse<Finding>>(`${snapshotBase(repositoryId, snapshotId)}/findings${query({ ...filters })}`)
+
+/** Address of the SARIF download for the current filters; a plain link, so the browser saves the file. */
+export const findingsExportUrl = (repositoryId: string, snapshotId: string, filters: FindingFilters) => {
+  // the export is never paged
+  const rest: FindingFilters = { ...filters }
+  delete rest.page
+  delete rest.size
+  return `${snapshotBase(repositoryId, snapshotId)}/findings/export${query({ format: 'sarif', ...rest })}`
+}
 
 export const getDependencies = (
   repositoryId: string,
@@ -113,6 +127,9 @@ export const requestIndex = (repositoryId: string, snapshotId: string) =>
 
 export const searchSnapshot = (repositoryId: string, snapshotId: string, params: SearchParams) =>
   apiFetch<SearchResponse>(`${snapshotBase(repositoryId, snapshotId)}/search${query({ ...params })}`)
+
+export const getSearchFacets = (repositoryId: string, snapshotId: string) =>
+  apiFetch<SearchFacets>(`${snapshotBase(repositoryId, snapshotId)}/search/facets`)
 
 export const askQuestion = (repositoryId: string, snapshotId: string, request: QuestionRequest) =>
   apiFetch<QuestionAnswer>(`${snapshotBase(repositoryId, snapshotId)}/questions`, {

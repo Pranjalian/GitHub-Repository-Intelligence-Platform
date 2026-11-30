@@ -42,6 +42,7 @@ const P: Record<string, string> = {
   'arrow-down': 'M12 5v14 M6 13l6 6 6-6',
   'external-link': 'M14 4h6v6 M20 4l-9 9 M18 14v6H4V6h6',
   close: 'M6 6l12 12 M18 6L6 18',
+  delete: 'M5 7h14 M10 7V5h4v2 M7 7l1 12h8l1-12 M10 11v5 M14 11v5',
   filter: 'M4 5h16l-6 8v6l-4-2v-4z',
   sort: 'M8 4v16 M4 8l4-4 4 4 M16 20V4 M12 16l4 4 4-4',
   group: 'M4 5h16 M4 12h16 M4 19h10',

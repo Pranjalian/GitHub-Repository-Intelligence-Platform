@@ -6,6 +6,7 @@ import {
   askQuestion,
   getIndexStatus,
   requestIndex,
+  getSearchFacets,
   searchSnapshot,
   getAIProviders,
   getAIUsage,
@@ -17,6 +18,7 @@ import {
   getDependencies,
   getFindings,
   getTests,
+  deleteRepository,
   getAnalysisRun,
   getReport,
   getRepository,
@@ -33,6 +35,19 @@ import {
   type QuestionRequest,
   type SearchParams,
 } from '../types/api'
+
+/** Removes a repository and all data stored for it; the dashboard list and its tiles are refetched. */
+export function useDeleteRepository() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (repositoryId: string) => deleteRepository(repositoryId),
+    onSuccess: (_data, repositoryId) => {
+      queryClient.removeQueries({ queryKey: ['repository', repositoryId] })
+      void queryClient.invalidateQueries({ queryKey: ['repositories'] })
+      void queryClient.invalidateQueries({ queryKey: ['repository-stats'] })
+    },
+  })
+}
 
 export const useRepositories = (page: number, size = 20) =>
   useQuery({
@@ -152,6 +167,14 @@ export function useRequestIndex(repositoryId: string, snapshotId: string) {
     },
   })
 }
+
+/** What the index contains, for the filter choices; refetched when the index status changes (a finished job adds chunks). */
+export const useSearchFacets = (repositoryId: string, snapshotId: string | undefined, indexStatus: string | undefined) =>
+  useQuery({
+    queryKey: ['search-facets', repositoryId, snapshotId, indexStatus],
+    queryFn: () => getSearchFacets(repositoryId, snapshotId as string),
+    enabled: !!snapshotId,
+  })
 
 /** Runs only for a submitted query (params null until then). */
 export const useSearch = (repositoryId: string, snapshotId: string | undefined, params: SearchParams | null) =>

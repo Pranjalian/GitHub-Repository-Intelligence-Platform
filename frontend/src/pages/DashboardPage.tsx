@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { analyzeRepository } from '../api/repositories'
 import { Badge, Button, CopyButton, EmptyState, ErrorState, FilterChip, Icon, Input, ProgressBar, RunStatusLabel, Select, SkeletonRows, StatCard } from '../components/ui'
+import RemoveRepository from '../components/repository/RemoveRepository'
 import { Pagination } from '../components/ui/Data'
 import { useRepositories, useRepositoryStats } from '../hooks/queries'
 import { formatDateTime, relativeTime, shortSha } from '../lib/format'
@@ -137,6 +138,9 @@ function RepositoryRow({ repository }: { repository: Repository }) {
           {retryError && <span role="alert" className="text-[color:var(--t-failed-fg)]">{retryError}</span>}
         </div>
       )}
+      <div className="relative mt-2 flex flex-wrap justify-end border-t border-line pt-2">
+        <RemoveRepository repositoryId={repository.id} fullName={`${repository.owner}/${repository.name}`} />
+      </div>
     </li>
   )
 }

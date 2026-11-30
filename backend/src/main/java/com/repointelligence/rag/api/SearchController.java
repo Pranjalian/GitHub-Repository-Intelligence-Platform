@@ -22,6 +22,13 @@ public class SearchController {
 		this.service = service;
 	}
 
+	@Operation(summary = "What the search index contains",
+			description = "The languages, modules and file types present in the snapshot's index with their chunk counts, so a client can offer real filter choices. indexed=false (and empty lists) when the snapshot has not been indexed.")
+	@GetMapping("/api/v1/repositories/{repositoryId}/snapshots/{snapshotId}/search/facets")
+	public SearchFacetsDTO facets(@PathVariable UUID repositoryId, @PathVariable UUID snapshotId) {
+		return service.facets(repositoryId, snapshotId);
+	}
+
 	@Operation(summary = "Search a snapshot",
 			description = "type=symbol: exact identifier lookup in the symbol graph (simple or qualified name, Type.member); "
 					+ "works right after the analysis. type=text: full-text search in the snapshot's index (all words must "

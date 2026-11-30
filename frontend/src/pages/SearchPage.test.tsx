@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
@@ -44,6 +44,7 @@ function stub(index: IndexStatus) {
     http.get(BASE, () => HttpResponse.json(repository())),
     http.get(`${BASE}/snapshots`, () => HttpResponse.json(page([snapshot(SNAP_NEW, SHA_NEW, 'COMPLETED')]))),
     http.get(`${SNAPSHOT}/index`, () => HttpResponse.json(index)),
+    http.get(`${SNAPSHOT}/search/facets`, () => HttpResponse.json({ indexed: false, languages: [], modules: [], fileTypes: [] })),
     http.post(`${SNAPSHOT}/index`, () => {
       indexRequests.push('POST')
       return HttpResponse.json(indexStatus('QUEUED'), { status: 202 })
@@ -97,6 +98,40 @@ describe('search page', () => {
     // filters and the query live in the URL
     expect(screen.getByTestId('location').textContent).toContain('q=OwnerController')
     expect(screen.getByTestId('location').textContent).toContain('type=symbol')
+  })
+
+  it('offers the languages and modules the index really contains, and filters by the chosen one', async () => {
+    const { searches } = stub(indexStatus('COMPLETED'))
+    server.use(
+      http.get(`${SNAPSHOT}/search/facets`, () =>
+        HttpResponse.json({
+          indexed: true,
+          languages: [{ value: 'Java', count: 120 }, { value: 'XML', count: 4 }],
+          modules: [{ value: '.', count: 124 }],
+          fileTypes: [{ value: 'SOURCE', count: 100 }],
+        }),
+      ),
+    )
+    renderPage(<SearchPage />, route)
+
+    const language = await screen.findByRole('combobox', { name: 'Language' })
+    expect(within(language).getByRole('option', { name: 'Any language' })).toBeInTheDocument()
+    expect(within(language).getByRole('option', { name: 'Java (120)' })).toBeInTheDocument()
+    expect(within(screen.getByRole('combobox', { name: 'Module' })).getByRole('option', { name: '. (124)' })).toBeInTheDocument()
+
+    await userEvent.selectOptions(language, 'Java')
+    await userEvent.click(screen.getByLabelText('Search query'))
+    await userEvent.paste('owner')
+    await userEvent.click(screen.getByRole('button', { name: 'Search' }))
+    await screen.findByText(/Showing/)
+    expect(searches.at(-1)?.get('language')).toBe('Java')
+  })
+
+  it('keeps free-text filters until the snapshot is indexed (nothing to list yet)', async () => {
+    stub(indexStatus('NOT_INDEXED'))
+    renderPage(<SearchPage />, route)
+    expect(await screen.findByRole('textbox', { name: 'Language' })).toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: 'Language' })).toBeNull()
   })
 
   it('says that text search needs the index and starts an index job', async () => {

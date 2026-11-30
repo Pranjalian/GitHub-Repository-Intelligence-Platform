@@ -1,5 +1,6 @@
 package com.repointelligence.repository.api;
 
+import com.repointelligence.repository.application.RepositoryDeletionService;
 import com.repointelligence.repository.application.RepositoryQueryService;
 import com.repointelligence.repository.application.RepositorySubmissionService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -11,6 +12,7 @@ import jakarta.validation.constraints.Min;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -28,9 +30,13 @@ public class RepositoryController {
 
 	private final RepositoryQueryService queryService;
 
-	public RepositoryController(RepositorySubmissionService submissionService, RepositoryQueryService queryService) {
+	private final RepositoryDeletionService deletionService;
+
+	public RepositoryController(RepositorySubmissionService submissionService, RepositoryQueryService queryService,
+			RepositoryDeletionService deletionService) {
 		this.submissionService = submissionService;
 		this.queryService = queryService;
+		this.deletionService = deletionService;
 	}
 
 	@Operation(summary = "Submit a repository for analysis",
@@ -66,6 +72,17 @@ public class RepositoryController {
 	@GetMapping("/{repositoryId}")
 	public RepositoryDTO get(@PathVariable UUID repositoryId) {
 		return queryService.get(repositoryId);
+	}
+
+	@Operation(summary = "Remove a repository and all data stored for it",
+			description = "Erases the repository, its snapshots, analysis results, search index, AI insights and answers, conversations and investigations from this platform's database, and removes any extracted files. Nothing on GitHub is touched. Cannot be undone.")
+	@ApiResponse(responseCode = "204", description = "Everything stored for the repository was removed")
+	@ApiResponse(responseCode = "404", description = "No such repository")
+	@ApiResponse(responseCode = "409", description = "An analysis, index job or investigation is still running for it")
+	@DeleteMapping("/{repositoryId}")
+	public ResponseEntity<Void> delete(@PathVariable UUID repositoryId) {
+		deletionService.delete(repositoryId);
+		return ResponseEntity.noContent().build();
 	}
 
 	@Operation(summary = "List the analyzed commits (snapshots) of a repository, newest first")

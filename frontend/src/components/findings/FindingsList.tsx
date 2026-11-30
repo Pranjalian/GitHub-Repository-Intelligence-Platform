@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
-import { analyzeRepository } from '../../api/repositories'
+import { analyzeRepository, findingsExportUrl } from '../../api/repositories'
 import { useNavigate } from 'react-router'
 import { useFindings, useRepository } from '../../hooks/queries'
 import { middleTruncate } from '../../lib/format'
@@ -29,6 +29,17 @@ const SEVERITY_NOTE: Record<Severity, string> = {
   INFO: 'Informational notes',
 }
 const PAGE_SIZE = 50
+
+/** The OWASP Top 10 (2021) categories the platform can tag (A04, A05 and A10 have no mapped rule yet). */
+const OWASP_CHOICES: [string, string][] = [
+  ['A01', 'A01 Broken Access Control'],
+  ['A02', 'A02 Cryptographic Failures'],
+  ['A03', 'A03 Injection'],
+  ['A06', 'A06 Vulnerable and Outdated Components'],
+  ['A07', 'A07 Identification and Authentication Failures'],
+  ['A08', 'A08 Software and Data Integrity Failures'],
+  ['A09', 'A09 Security Logging and Monitoring Failures'],
+]
 
 type Group = 'none' | 'severity' | 'rule'
 type View = 'list' | 'table'
@@ -66,6 +77,7 @@ export default function FindingsList({
   const module = params.get('module') ?? ''
   const file = params.get('file') ?? ''
   const q = params.get('q') ?? ''
+  const owasp = params.get('owasp') ?? ''
   const group = (params.get('group') ?? 'severity') as Group
   const sort = (params.get('sort') ?? 'severity') as Sort
   const view = (params.get('view') ?? 'list') as View
@@ -91,7 +103,7 @@ export default function FindingsList({
     setParams(copy, { replace: true })
   }
 
-  const { data, error, isPending, refetch } = useFindings(repositoryId, snapshotId, { category, severity, module, file, analyzer, q, sort, page, size: PAGE_SIZE })
+  const { data, error, isPending, refetch } = useFindings(repositoryId, snapshotId, { category, severity, module, file, analyzer, q, owasp, sort, page, size: PAGE_SIZE })
 
   // findings that share a fingerprint (the same spot reported by different analyzers) are one row
   const rows = useMemo(() => {
@@ -136,7 +148,7 @@ export default function FindingsList({
   const counts = section?.findingCountsBySeverity ?? null
   const totalAll = counts ? Object.values(counts).reduce((a, b) => a + b, 0) : null
   const analyzers = section?.analyzers.map((a) => a.id) ?? []
-  const filtered = !!(severity || analyzer || module || file || q)
+  const filtered = !!(severity || analyzer || module || file || q || owasp)
   const heading = title ?? (category === 'SECURITY' ? 'Security Findings' : 'Code Quality Findings')
 
   const grouped = useMemo(() => {
@@ -219,6 +231,14 @@ export default function FindingsList({
               <option key={m} value={m}>{m}</option>
             ))}
           </Select>
+          {category === 'SECURITY' && (
+            <Select label="OWASP Top 10" value={owasp} onChange={(e) => set({ owasp: e.target.value })}>
+              <option value="">All categories</option>
+              {OWASP_CHOICES.map(([code, label]) => (
+                <option key={code} value={code}>{label}</option>
+              ))}
+            </Select>
+          )}
           <Input aria-label="File or folder" placeholder="File or folder" value={file} onChange={(e) => set({ file: e.target.value })} className="w-44" />
           <Select label="Group" value={group} onChange={(e) => set({ group: e.target.value })}>
             <option value="severity">Severity</option>
@@ -232,6 +252,15 @@ export default function FindingsList({
             <option value="category">Category</option>
           </Select>
           <SegmentedControl<View> label="Layout" value={view} onChange={(v) => set({ view: v })} options={[{ value: 'list', label: 'List' }, { value: 'table', label: 'Table' }]} />
+          <a
+            href={findingsExportUrl(repositoryId, snapshotId, { category, severity, module, file, analyzer, q, owasp, sort })}
+            download
+            title="Download the findings matching these filters as a SARIF 2.1.0 file (GitHub code scanning, IDEs). Tags are mapped by this platform from the rule."
+            className="inline-flex h-8 items-center gap-1.5 rounded border border-line-strong px-3 text-body-md font-medium text-fg hover:bg-raised"
+          >
+            <Icon name="download" size={14} />
+            Export SARIF
+          </a>
           {filtered && (
             <Button variant="ghost" onClick={() => setParams(new URLSearchParams(Array.from(params).filter(([k]) => k === 'tab' || k === 'snapshot')), { replace: true })}>
               Reset filters

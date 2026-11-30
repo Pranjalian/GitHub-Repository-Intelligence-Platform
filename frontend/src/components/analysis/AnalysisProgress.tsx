@@ -12,6 +12,7 @@ import ErrorState from '../ui/ErrorState'
 import { Accordion } from '../ui/Controls'
 import { Stepper, type Step } from '../ui/Flow'
 import Icon from '../ui/icons'
+import LiveLog from './LiveLog'
 import { Notice, ProgressBar, SkeletonRows } from '../ui/Layout'
 import RunStatusLabel from '../ui/RunStatusLabel'
 import StatusLabel from '../ui/StatusLabel'
@@ -38,14 +39,18 @@ export function executionState(execution: Execution, runActive: boolean): Execut
 }
 
 /**
- * Aggregate progress while analyzers run: executions that reached a result / all executions. It is a coarse
- * measure (analyzers differ greatly in cost), not a time estimate. Null outside the ANALYZING phase or
- * before any execution is listed: it is not measured then, and is never shown as 0%.
+ * Aggregate progress while analyzers run: planned analyzers that reached a result / all planned analyzers. The
+ * plan is exact once detection has decided which analyzers apply (the backend's `plan`); it is a coarse measure
+ * (analyzers differ greatly in cost), not a time estimate. Null before the plan exists (while technologies are
+ * still being detected) and outside the ANALYZING phase: it is not measured then, and is never shown as 0%.
  */
 export function aggregateProgress(run: AnalysisRun): { done: number; total: number } | null {
-  if (run.phase !== 'ANALYZING' || run.executions.length === 0) return null
-  const done = run.executions.filter((e) => e.status !== 'NOT_ANALYZED').length
-  return { done, total: run.executions.length }
+  if (run.phase !== 'ANALYZING') return null
+  const planned = run.plan?.resolved ? new Set(run.plan.analyzers) : null
+  const rows = planned ? run.executions.filter((e) => planned.has(e.analyzerId)) : run.executions
+  if (rows.length === 0) return null
+  const done = rows.filter((e) => e.status !== 'NOT_ANALYZED').length
+  return { done, total: planned ? planned.size : rows.length }
 }
 
 function useNow(active: boolean): number {
@@ -164,16 +169,18 @@ export default function AnalysisProgress({ runId, pollIntervalMs }: { runId: str
           <p className="font-mono text-label-sm uppercase tracking-wider text-muted">Aggregate progress</p>
           {progress ? (
             <div className="mt-1 space-y-1">
-              <p className="text-body-md">{progress.done} of {progress.total} listed analyzers finished</p>
-              <ProgressBar value={progress.done} max={progress.total} label="Listed analyzers finished" />
+              <p className="text-body-md">{progress.done} of {progress.total} planned analyzers finished</p>
+              <ProgressBar value={progress.done} max={progress.total} label="Planned analyzers finished" />
             </div>
           ) : (
-            <p className="mt-1 text-body-md text-muted">Measured while analyzers run</p>
+            <p className="mt-1 text-body-md text-muted">{run.phase === 'DETECTING' && run.plan ? `Detecting technologies (${run.plan.detectors.length} detectors); the analyzer plan is decided next` : 'Measured while analyzers run'}</p>
           )}
         </div>
       </div>
 
       {(active || run.status === 'COMPLETED' || run.status === 'COMPLETED_WITH_WARNINGS') && <Stepper label="Analysis stages" steps={steps} />}
+
+      <LiveLog runId={runId} />
 
       {run.status === 'FAILED' && (
         <div role="alert" className="tone tone-failed space-y-2 rounded-lg p-4">

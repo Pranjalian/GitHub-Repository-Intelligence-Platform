@@ -7,8 +7,10 @@ import com.repointelligence.analysis.domain.AnalyzerExecution;
 import com.repointelligence.analysis.infrastructure.persistence.AnalysisRunRepository;
 import com.repointelligence.analysis.infrastructure.persistence.AnalyzerExecutionRepository;
 import com.repointelligence.analysis.orchestration.RunCancellationRegistry;
+import com.repointelligence.analysis.registry.AnalyzerRegistry;
 import com.repointelligence.common.exception.ConflictException;
 import com.repointelligence.common.exception.ResourceNotFoundException;
+import com.repointelligence.common.model.AnalysisCategory;
 import com.repointelligence.common.model.RunStatus;
 import com.repointelligence.repository.domain.RepositorySnapshot;
 import java.time.Clock;
@@ -36,14 +38,18 @@ public class AnalysisRunService {
 
 	private final Clock clock;
 
+	private final AnalyzerRegistry registry;
+
 	private final TransactionTemplate transaction;
 
 	public AnalysisRunService(AnalysisRunRepository runs, AnalyzerExecutionRepository executions,
-			RunCancellationRegistry cancellations, Clock clock, PlatformTransactionManager transactionManager) {
+			RunCancellationRegistry cancellations, Clock clock, PlatformTransactionManager transactionManager,
+			AnalyzerRegistry registry) {
 		this.runs = runs;
 		this.executions = executions;
 		this.cancellations = cancellations;
 		this.clock = clock;
+		this.registry = registry;
 		this.transaction = new TransactionTemplate(transactionManager);
 	}
 
@@ -90,7 +96,17 @@ public class AnalysisRunService {
 		return new AnalysisRunDTO(run.getId(), snapshot.getRepository().getId(), snapshot.getId(),
 				snapshot.getCommitSha(), run.getStatus(), run.getFailureReason(), run.getRetryAfter(),
 				run.getRequestedAt(), run.getStartedAt(), run.getCompletedAt(), phase(run.getStatus(), executionDtos),
-				executionDtos);
+				executionDtos, plan(executionDtos));
+	}
+
+	/** Detectors are known from the start; the analyzer plan exists once the applicable analyzers have their rows. */
+	private AnalysisRunDTO.PlanDTO plan(List<ExecutionDTO> executionDtos) {
+		List<String> detectors = registry.detectors().stream().map(d -> d.descriptor().id()).sorted().toList();
+		List<String> analyzers = executionDtos.stream()
+			.filter(e -> e.category() != AnalysisCategory.TECHNOLOGY)
+			.map(ExecutionDTO::analyzerId)
+			.toList();
+		return new AnalysisRunDTO.PlanDTO(!executionDtos.isEmpty(), detectors, analyzers);
 	}
 
 	private static String reason(AnalyzerExecution execution) {

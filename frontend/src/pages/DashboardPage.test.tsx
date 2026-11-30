@@ -184,3 +184,49 @@ describe('DashboardPage', () => {
     expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument()
   })
 })
+
+describe('removing a repository', () => {
+  it('asks for the name, then erases the repository and refreshes the list', async () => {
+    let removed = false
+    let deleted: string | null = null
+    server.use(
+      http.get('/api/v1/repositories', () => HttpResponse.json(page(removed ? [] : [repo('r1', 'alpha', 'COMPLETED')]))),
+      http.delete('/api/v1/repositories/:id', ({ params }) => {
+        deleted = String(params.id)
+        removed = true
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    renderPage(<DashboardPage />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Remove octo/alpha' }))
+
+    const dialog = screen.getByRole('alertdialog')
+    const confirm = within(dialog).getByRole('button', { name: 'Remove permanently' })
+    expect(within(dialog).getByText(/Nothing on GitHub is touched/)).toBeInTheDocument()
+    expect(confirm).toBeDisabled()
+    await userEvent.type(within(dialog).getByLabelText('Type octo/alpha to confirm'), 'octo/alpha')
+    expect(confirm).toBeEnabled()
+    await userEvent.click(confirm)
+
+    expect(await screen.findByText('No repositories analyzed yet')).toBeInTheDocument()
+    expect(deleted).toBe('r1')
+  })
+
+  it('shows the reason when the server refuses (work still running) and keeps the repository', async () => {
+    server.use(
+      http.get('/api/v1/repositories', () => HttpResponse.json(page([repo('r1', 'alpha', 'COMPLETED')]))),
+      http.delete('/api/v1/repositories/:id', () =>
+        HttpResponse.json({ status: 409, detail: 'Cannot remove octo/alpha while an analysis is running.' }, { status: 409 }),
+      ),
+    )
+    renderPage(<DashboardPage />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Remove octo/alpha' }))
+    await userEvent.type(screen.getByLabelText('Type octo/alpha to confirm'), 'octo/alpha')
+    await userEvent.click(screen.getByRole('button', { name: 'Remove permanently' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('while an analysis is running')
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(screen.getByRole('link', { name: 'octo/alpha' })).toBeInTheDocument()
+  })
+})

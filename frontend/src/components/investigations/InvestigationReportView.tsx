@@ -76,7 +76,7 @@ function PriorityCard({ item, investigation }: { item: PriorityItem; investigati
   const base = `/repositories/${investigation.repositoryId}`
   const snapshot = `snapshot=${investigation.snapshotId}`
   return (
-    <li className="rounded-lg border border-line bg-canvas p-4">
+    <li className="min-w-0 rounded-lg border border-line bg-canvas p-4">
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-mono text-headline-md">#{item.rank}</span>
         <SeverityBadge severity={item.severity} />
@@ -86,11 +86,11 @@ function PriorityCard({ item, investigation }: { item: PriorityItem; investigati
         </span>
       </div>
       <h3 className="mt-2 text-body-lg font-semibold">{item.title}</h3>
-      {item.description && <p className="mt-1 text-body-md text-fg-2">{item.description}</p>}
+      {item.description && <p className="mt-1 text-body-md text-fg-2 [overflow-wrap:anywhere]">{item.description}</p>}
       <dl className="mt-3 grid gap-2 sm:grid-cols-2">
-        <div>
+        <div className="min-w-0">
           <dt className="font-mono text-label-sm uppercase tracking-wider text-muted">Evidence anchor</dt>
-          <dd className="text-body-md">
+          <dd className="text-body-md [overflow-wrap:anywhere]">
             {item.evidence.filePath ? (
               item.evidence.sourceUrl ? (
                 <a className="font-mono text-primary underline" href={item.evidence.sourceUrl} target="_blank" rel="noreferrer noopener">
@@ -108,9 +108,9 @@ function PriorityCard({ item, investigation }: { item: PriorityItem; investigati
             </span>
           </dd>
         </div>
-        <div>
+        <div className="min-w-0">
           <dt className="font-mono text-label-sm uppercase tracking-wider text-muted">Required remedy</dt>
-          <dd className="text-body-md">{item.remedy}</dd>
+          <dd className="text-body-md [overflow-wrap:anywhere]">{item.remedy}</dd>
         </div>
       </dl>
       <Accordion title={<span className="text-body-sm">How the score was built</span>}>
@@ -209,14 +209,14 @@ function Provenance({ report }: { report: InvestigationReport }) {
   return (
     <Card icon="shield" title="Epistemic provenance" meta="what is proven and what is inferred">
       <div className="grid gap-4 lg:grid-cols-2">
-        <section aria-label="Deterministic fact extract">
+        <section aria-label="Deterministic fact extract" className="min-w-0">
           <h3 className="font-mono text-label-sm uppercase tracking-wider text-muted">Deterministic fact extract</h3>
           <ul className="mt-2 space-y-2">
             {report.provenance.deterministic.length === 0 && <li className="text-body-sm text-muted">No finding evidence to extract.</li>}
             {report.provenance.deterministic.map((f, i) => (
               <li key={i} className="rounded border border-line bg-canvas p-2">
-                <p className="font-mono text-body-sm break-words">{f.excerpt}</p>
-                <p className="mt-1 text-body-sm text-muted">
+                <p className="font-mono text-body-sm [overflow-wrap:anywhere]">{f.excerpt}</p>
+                <p className="mt-1 text-body-sm text-muted [overflow-wrap:anywhere]">
                   {f.sourceUrl ? (
                     <a className="text-primary underline" href={f.sourceUrl} target="_blank" rel="noreferrer noopener">
                       {f.reference}
@@ -229,7 +229,7 @@ function Provenance({ report }: { report: InvestigationReport }) {
             ))}
           </ul>
         </section>
-        <section aria-label="AI contextual reasoning">
+        <section aria-label="AI contextual reasoning" className="min-w-0">
           <h3 className="font-mono text-label-sm uppercase tracking-wider text-ai-text">AI contextual reasoning</h3>
           <ul className="mt-2 space-y-2">
             {report.provenance.aiReasoning.length === 0 && <li className="text-body-sm text-muted">No AI reasoning in this report ({report.ai.reason ?? report.ai.status}).</li>}

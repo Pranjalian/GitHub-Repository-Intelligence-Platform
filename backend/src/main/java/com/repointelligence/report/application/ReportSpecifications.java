@@ -29,7 +29,12 @@ final class ReportSpecifications {
 	}
 
 	static Specification<AnalysisFinding> findings(UUID snapshotId, UUID runId, AnalysisCategory category,
-			Severity severity, String module, String file, String analyzer, String text, String sort) {
+			Severity severity, String module, String file, String analyzer, String text, String sort, String owasp) {
+		String owaspCode = owasp == null || owasp.isBlank() ? null : owasp.trim().toUpperCase(java.util.Locale.ROOT);
+		if (owaspCode != null && !SecurityTaxonomy.isKnownOwaspCode(owaspCode)) {
+			throw new BadRequestException("Unknown owasp category '" + owasp + "'. Allowed: "
+					+ String.join(", ", new java.util.TreeSet<>(SecurityTaxonomy.OWASP_2021.keySet())) + ".");
+		}
 		String sortKey = sort == null || sort.isBlank() ? SORT_SEVERITY : sort.trim().toLowerCase();
 		if (!FINDING_SORTS.contains(sortKey)) {
 			throw new BadRequestException("Unknown sort '" + sort + "'. Allowed: " + String.join(", ", FINDING_SORTS) + ".");
@@ -54,6 +59,17 @@ final class ReportSpecifications {
 			}
 			if (analyzer != null && !analyzer.isBlank()) {
 				where.add(cb.equal(root.get("analyzerId"), analyzer.trim()));
+			}
+			if (owaspCode != null) {
+				// rules mapped to the category, plus (for A06) the advisories raised by the dependency analyzers
+				var byRule = root.get("ruleId").in(SecurityTaxonomy.ruleIdsFor(owaspCode));
+				if (SecurityTaxonomy.includesAdvisories(owaspCode)) {
+					where.add(cb.or(byRule, cb.and(cb.equal(root.get("category"), AnalysisCategory.SECURITY),
+							cb.like(root.get("analyzerId"), "%" + SecurityTaxonomy.ADVISORY_ANALYZER_SUFFIX))));
+				}
+				else {
+					where.add(byRule);
+				}
 			}
 			if (text != null && !text.isBlank()) {
 				// case-insensitive substring over what the findings list shows: title, rule id and path

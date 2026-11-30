@@ -172,15 +172,45 @@ public class ReportService {
 	}
 
 	public PageResponse<FindingDTO> findings(UUID repositoryId, UUID snapshotId, AnalysisCategory category,
-			Severity severity, String module, String file, String analyzer, String text, String sort,
+			Severity severity, String module, String file, String analyzer, String text, String sort, String owasp,
 			int page, int size) {
 		Resolved resolved = resolve(repositoryId, snapshotId, null);
 		var spec = ReportSpecifications.findings(snapshotId, resolved.run().getId(), category, severity, module, file,
-				analyzer, text, sort);
+				analyzer, text, sort, owasp);
 		TrackedRepository repository = resolved.snapshot().getRepository();
 		String sha = resolved.snapshot().getCommitSha();
 		return PageResponse.from(findings.findAll(spec, PageRequest.of(page, size)),
 				f -> toFinding(f, repository, sha));
+	}
+
+	/** The findings list without the OWASP filter (used by the investigation tools). */
+	public PageResponse<FindingDTO> findings(UUID repositoryId, UUID snapshotId, AnalysisCategory category,
+			Severity severity, String module, String file, String analyzer, String text, String sort, int page,
+			int size) {
+		return findings(repositoryId, snapshotId, category, severity, module, file, analyzer, text, sort, null, page,
+				size);
+	}
+
+	/** Upper bound of one export; the per-analyzer storage cap keeps real snapshots far below it. */
+	static final int MAX_EXPORT_FINDINGS = 10_000;
+
+	/** A SARIF 2.1.0 log of the filtered findings of the snapshot (see {@link SarifExporter}). */
+	public SarifExport exportSarif(UUID repositoryId, UUID snapshotId, AnalysisCategory category, Severity severity,
+			String module, String file, String analyzer, String text, String sort, String owasp) {
+		Resolved resolved = resolve(repositoryId, snapshotId, null);
+		var spec = ReportSpecifications.findings(snapshotId, resolved.run().getId(), category, severity, module, file,
+				analyzer, text, sort, owasp);
+		TrackedRepository repository = resolved.snapshot().getRepository();
+		String sha = resolved.snapshot().getCommitSha();
+		List<FindingDTO> all = findings.findAll(spec, PageRequest.of(0, MAX_EXPORT_FINDINGS))
+			.map(f -> toFinding(f, repository, sha))
+			.getContent();
+		String name = repository.getOwner() + "-" + repository.getName() + "-" + sha.substring(0, 7) + ".sarif";
+		return new SarifExport(name, SarifExporter.toSarif(all, repository.getCanonicalUrl(), sha, "1.0"), all.size());
+	}
+
+	/** The log, the file name to offer, and how many findings it holds. */
+	public record SarifExport(String fileName, java.util.Map<String, Object> log, int findingCount) {
 	}
 
 	public PageResponse<DependencyDTO> dependencies(UUID repositoryId, UUID snapshotId, Ecosystem ecosystem,
@@ -385,7 +415,8 @@ public class ReportService {
 				f.getAnalyzerId(), f.getAnalysisMethod(), f.getEvidence(),
 				SourceUrls.blobUrl(repository.getOwner(), repository.getName(), sha, f.getFilePath(), f.getStartLine(),
 						f.getEndLine()),
-				f.getSuggestedNextStep(), f.getFingerprint());
+				f.getSuggestedNextStep(), f.getFingerprint(),
+				SecurityTaxonomy.tagsFor(f.getRuleId(), f.getAnalyzerId()));
 	}
 
 	private static DependencyDTO toDependency(DependencyRecord d) {
