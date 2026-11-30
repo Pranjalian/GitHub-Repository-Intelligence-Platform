@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { axe } from 'vitest-axe'
@@ -103,5 +103,20 @@ describe.each(['dark', 'light'])('accessibility (axe), investigations, %s theme'
     await screen.findByRole('heading', { name: /Investigation Audit Trail/ })
     await screen.findByText('ai.investigate-specialist')
     await expectNoViolations(container)
+  })
+})
+
+describe('shell navigation on the investigation pages', () => {
+  it.each([
+    ['report', `/investigations/${RUN}`, <InvestigationReportRoute key="r" />, '/investigations/:investigationId'],
+    ['audit trail', `/investigations/${RUN}/audit`, <InvestigationAuditPage key="a" />, '/investigations/:investigationId/audit'],
+  ])('the %s keeps the repository items of the sidebar, taken from the investigation', async (_name, path, element, route) => {
+    stub()
+    renderInShell(path, element, route)
+    const nav = await screen.findByRole('navigation', { name: 'Main' })
+    for (const name of ['Code Search', 'Ask (Q&A)', 'Impact Analysis', 'Investigations']) {
+      expect(await within(nav).findByRole('link', { name })).toBeInTheDocument()
+    }
+    expect(within(nav).getByRole('link', { name: 'Impact Analysis' })).toHaveAttribute('href', expect.stringContaining(`/repositories/${REPO_ID}/impact`))
   })
 })

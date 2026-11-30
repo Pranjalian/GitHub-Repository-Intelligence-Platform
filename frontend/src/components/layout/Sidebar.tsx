@@ -130,7 +130,7 @@ export default function Sidebar({ collapsed = false, onToggle, onNavigate }: { c
               to={withSnapshot(`${base}/${item.to}`)}
               onClick={onNavigate}
               aria-label={item.text}
-              className={({ isActive }) => itemClass(isActive)}
+              className={({ isActive }) => itemClass(isActive || (item.to === 'investigations' && location.pathname.startsWith('/investigations/')))}
               title={!aiOn ? 'Available once this commit has a completed analysis' : undefined}
             >
               <Icon name={item.icon} size={16} />
