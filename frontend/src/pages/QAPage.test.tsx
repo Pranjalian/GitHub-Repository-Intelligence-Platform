@@ -145,13 +145,22 @@ describe('Q&A page', () => {
   })
 
   it('while the index job runs, says so and keeps Ask disabled (questions would otherwise compete for the embedding quota)', async () => {
-    stub(indexStatus('INDEXING'), [])
+    // what the previous run reported (a quota stop) must not be shown as if it were this run's result
+    stub(indexStatus('INDEXING', { embeddingStatus: 'PARTIAL', embeddingDetail: '176 of 382 chunk(s) have embeddings; stopped because Gemini quota (HTTP 429).', chunkCount: 382, embeddingEstimateSeconds: 336 }), [])
     renderPage(<QAPage />, route)
 
-    expect(await screen.findByText('Indexing is running. Questions open when it finishes.')).toBeInTheDocument()
+    expect(await screen.findByText(/Indexing is in progress\. Questions open when it finishes\./)).toBeInTheDocument()
+    expect(screen.getByText(/Expect up to about 6 min/)).toBeInTheDocument()
     expect(screen.queryByText('Index this snapshot to ask questions.')).toBeNull()
-    await userEvent.type(screen.getByRole('textbox'), 'Anything?')
-    expect(screen.getByRole('button', { name: 'Ask' })).toBeDisabled()
+    expect(screen.getByText(/In progress\. The result is shown here when the job has finished\./)).toBeInTheDocument()
+    expect(screen.queryByText(/HTTP 429/)).toBeNull()
+    // nothing can be typed or submitted, so nobody writes a question that cannot be sent
+    expect(screen.getByRole('textbox')).toBeDisabled()
+    // the index panel's busy button and the Ask button both read "Indexing…"; neither can be pressed
+    const indexing = screen.getAllByRole('button', { name: 'Indexing…' })
+    expect(indexing).toHaveLength(2)
+    indexing.forEach((button) => expect(button).toBeDisabled())
+    expect(screen.getByRole('button', { name: 'Which classes handle HTTP requests?' })).toBeDisabled()
   })
 
   it('degraded modes offer Code Search and AI Settings, and example chips fill the question; New conversation clears the thread', async () => {

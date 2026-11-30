@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router'
+import IndexProgressNotice from '../components/rag/IndexProgressNotice'
 import IndexStatusPanel from '../components/rag/IndexStatusPanel'
 import SearchResultsList from '../components/rag/SearchResultsList'
 import SnapshotPageFrame from '../components/rag/SnapshotPageFrame'
@@ -29,10 +30,14 @@ function SearchView({ repositoryId, snapshotId, commitSha }: { repositoryId: str
   const module = urlParams.get('module') ?? ''
   const fileType = urlParams.get('ftype') ?? ''
   const [draft, setDraft] = useState(q)
-  const params: SearchParams | null = q ? { q, type, language, module, fileType } : null
-  const search = useSearch(repositoryId, snapshotId, params)
   const index = useIndexStatus(repositoryId, snapshotId)
   const indexed = isIndexSearchable(index.data?.status)
+  const inFlight = isIndexInFlight(index.data?.status)
+  // While the index is being built, Text search cannot be answered: the page works as Symbol search (which needs no
+  // index) and returns to the chosen type when the job has finished, so nothing waits and then refuses.
+  const activeType: SearchType = inFlight ? 'symbol' : type
+  const params: SearchParams | null = q ? { q, type: activeType, language, module, fileType } : null
+  const search = useSearch(repositoryId, snapshotId, params)
 
   function set(next: Record<string, string>) {
     const copy = new URLSearchParams(urlParams)
@@ -55,6 +60,7 @@ function SearchView({ repositoryId, snapshotId, commitSha }: { repositoryId: str
   return (
     <div className="space-y-4">
       <IndexStatusPanel repositoryId={repositoryId} snapshotId={snapshotId} />
+      <IndexProgressNotice status={index.data} context="search" />
       <form onSubmit={submit} className="space-y-3 rounded-lg border border-line bg-surface p-3" role="search">
         <div className="flex flex-wrap items-center gap-2">
           <label className="sr-only" htmlFor="search-query">
@@ -67,10 +73,18 @@ function SearchView({ repositoryId, snapshotId, commitSha }: { repositoryId: str
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
             maxLength={500}
-            placeholder={type === 'symbol' ? 'Identifier, e.g. OwnerController' : 'Words to find, e.g. owner validation'}
+            placeholder={activeType === 'symbol' ? 'Identifier, e.g. OwnerController' : 'Words to find, e.g. owner validation'}
             className="min-w-0 flex-1"
           />
-          <SegmentedControl<SearchType> label="Search type" value={type} onChange={(v) => set({ type: v })} options={[{ value: 'symbol', label: 'Symbol' }, { value: 'text', label: 'Text' }]} />
+          <SegmentedControl<SearchType>
+            label="Search type"
+            value={activeType}
+            onChange={(v) => set({ type: v })}
+            options={[
+              { value: 'symbol', label: 'Symbol' },
+              { value: 'text', label: 'Text', disabled: inFlight, title: inFlight ? 'Text search opens when indexing has finished' : undefined },
+            ]}
+          />
           <Button type="submit" variant="primary" icon="search">
             Search
           </Button>
@@ -97,12 +111,8 @@ function SearchView({ repositoryId, snapshotId, commitSha }: { repositoryId: str
           {search.error.message}
         </p>
       )}
-      {!q && !indexed && index.data && (
-        isIndexInFlight(index.data.status) ? (
-          <UnavailableState title="Indexing is running" reason="Text search opens when the index is ready. Symbol search works from the analysis right away." />
-        ) : (
-          <UnavailableState title="Not indexed" reason="Symbol search works from the analysis right away. Text search needs the snapshot index: use Index this snapshot above." />
-        )
+      {!q && !indexed && !inFlight && index.data && (
+        <UnavailableState title="Not indexed" reason="Symbol search works from the analysis right away. Text search needs the snapshot index: use Index this snapshot above." />
       )}
       {!q && (
         <EmptyState icon="search" title="Search this commit" description="Type an identifier or words, choose Symbol or Text, and search. Results link to GitHub at this exact commit." />

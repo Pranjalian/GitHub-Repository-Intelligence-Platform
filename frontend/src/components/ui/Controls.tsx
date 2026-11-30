@@ -10,7 +10,7 @@ export function SegmentedControl<T extends string>({
 }: {
   label: string
   value: T
-  options: { value: T; label: ReactNode }[]
+  options: { value: T; label: ReactNode; disabled?: boolean; title?: string }[]
   onChange: (value: T) => void
 }) {
   const refs = useRef<(HTMLButtonElement | null)[]>([])
@@ -18,7 +18,9 @@ export function SegmentedControl<T extends string>({
     const delta = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 0
     if (!delta) return
     event.preventDefault()
-    const next = (index + delta + options.length) % options.length
+    let next = (index + delta + options.length) % options.length
+    for (let guard = 0; options[next].disabled && guard < options.length; guard++) next = (next + delta + options.length) % options.length
+    if (options[next].disabled) return
     onChange(options[next].value)
     refs.current[next]?.focus()
   }
@@ -36,9 +38,11 @@ export function SegmentedControl<T extends string>({
             role="radio"
             aria-checked={selected}
             tabIndex={selected ? 0 : -1}
+            disabled={option.disabled}
+            title={option.title}
             onClick={() => onChange(option.value)}
             onKeyDown={(e) => onKeyDown(e, i)}
-            className={`h-7 rounded-sm px-3 text-body-md ${selected ? 'bg-raised font-medium text-fg' : 'text-fg-2 hover:text-fg'}`}
+            className={`h-7 rounded-sm px-3 text-body-md ${selected ? 'bg-raised font-medium text-fg' : 'text-fg-2 hover:text-fg'} ${option.disabled ? 'cursor-not-allowed opacity-50 hover:text-fg-2' : ''}`}
           >
             {option.label}
           </button>

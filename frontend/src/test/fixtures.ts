@@ -479,6 +479,7 @@ export function indexStatus(status: IndexStatus['status'], extra: Partial<IndexS
     startedAt: null,
     completedAt: indexed ? '2026-11-22T10:00:00Z' : null,
     vectorStore: 'in-process',
+    embeddingEstimateSeconds: null,
     ...extra,
   }
 }

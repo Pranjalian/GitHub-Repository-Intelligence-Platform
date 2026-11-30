@@ -626,6 +626,8 @@ export interface IndexStatus {
   startedAt: string | null
   completedAt: string | null
   vectorStore: string | null
+  /** While queued or running: a rough upper bound in seconds for the embedding phase, else null. */
+  embeddingEstimateSeconds: number | null
 }
 
 export const isIndexInFlight = (status: IndexState | undefined | null) => status === 'QUEUED' || status === 'INDEXING'

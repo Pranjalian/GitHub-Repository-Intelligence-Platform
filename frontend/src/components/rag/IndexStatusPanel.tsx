@@ -74,7 +74,7 @@ export default function IndexStatusPanel({ repositoryId, snapshotId }: { reposit
       {data.status === 'FAILED' && data.detail && <p className="text-body-md text-[color:var(--t-failed-fg)]">{data.detail}</p>}
       {data.status !== 'NOT_INDEXED' && (
         <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-0.5 text-body-sm">
-          {data.detail && data.status !== 'FAILED' && (
+          {data.detail && data.status !== 'FAILED' && !inFlight && (
             <>
               <dt className="text-muted">Result</dt>
               <dd>{data.detail}</dd>
@@ -88,7 +88,14 @@ export default function IndexStatusPanel({ repositoryId, snapshotId }: { reposit
               </dd>
             </>
           )}
-          {data.embeddingStatus && (
+          {inFlight && (
+            // what a previous run reported (a quota stop, counts) is not true of this run, so it is not shown
+            <>
+              <dt className="text-muted">Embeddings</dt>
+              <dd>In progress. The result is shown here when the job has finished.</dd>
+            </>
+          )}
+          {data.embeddingStatus && !inFlight && (
             <>
               <dt className="text-muted">Embeddings</dt>
               <dd>
@@ -106,7 +113,7 @@ export default function IndexStatusPanel({ repositoryId, snapshotId }: { reposit
               </dd>
             </>
           )}
-          {data.completedAt && (
+          {data.completedAt && !inFlight && (
             <>
               <dt className="text-muted">Indexed</dt>
               <dd>{formatDateTime(data.completedAt)}</dd>
@@ -114,7 +121,7 @@ export default function IndexStatusPanel({ repositoryId, snapshotId }: { reposit
           )}
         </dl>
       )}
-      {data.warnings.length > 0 && (
+      {data.warnings.length > 0 && !inFlight && (
         <ul className="list-disc pl-5 text-body-sm text-[color:var(--t-warning-fg)]">
           {data.warnings.map((warning) => (
             <li key={warning}>{warning}</li>

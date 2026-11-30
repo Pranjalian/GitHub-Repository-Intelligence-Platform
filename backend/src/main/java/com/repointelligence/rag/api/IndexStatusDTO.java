@@ -16,5 +16,7 @@ public record IndexStatusDTO(UUID snapshotId, IndexStatus status, EmbeddingStatu
 		@Schema(description = "Embeddings found by content hash (no provider call) in the last job") Integer reusedEmbeddings,
 		@Schema(description = "Embeddings requested from the provider in the last job") Integer newEmbeddings,
 		String detail, List<String> warnings, Instant requestedAt, Instant startedAt, Instant completedAt,
-		@Schema(description = "pgvector or in-process") String vectorStore) {
+		@Schema(description = "pgvector or in-process") String vectorStore,
+		@Schema(description = "While the job is queued or running: a rough upper bound in seconds for the embedding phase, "
+				+ "from the chunk count and the configured pause between requests; null when unknown or not applicable") Integer embeddingEstimateSeconds) {
 }

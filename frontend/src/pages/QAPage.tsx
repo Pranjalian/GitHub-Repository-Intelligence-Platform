@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import AnswerView from '../components/rag/AnswerView'
+import IndexProgressNotice from '../components/rag/IndexProgressNotice'
 import IndexStatusPanel from '../components/rag/IndexStatusPanel'
 import SnapshotPageFrame from '../components/rag/SnapshotPageFrame'
 import { Button, Icon } from '../components/ui'
@@ -32,6 +33,7 @@ function QAView({ repositoryId, snapshotId, commitSha, repositoryName }: { repos
   const conversationId = turns.length > 0 ? turns[turns.length - 1].conversationId : null
   const searchLink = `/repositories/${repositoryId}/search?snapshot=${snapshotId}`
   const searchable = isIndexSearchable(index.data?.status)
+  const inFlight = isIndexInFlight(index.data?.status)
 
   function submit(event: FormEvent) {
     event.preventDefault()
@@ -87,6 +89,7 @@ function QAView({ repositoryId, snapshotId, commitSha, repositoryName }: { repos
           </Button>
         )}
       </div>
+      <IndexProgressNotice status={index.data} context="ask" />
 
       {turns.length > 0 && (
         <ol aria-label="Conversation" className="space-y-4">
@@ -112,25 +115,22 @@ function QAView({ repositoryId, snapshotId, commitSha, repositoryName }: { repos
           onChange={(event) => setQuestion(event.target.value)}
           maxLength={LIMIT}
           rows={3}
-          placeholder="For example: Where is the owner form validated?"
-          className="w-full rounded border border-line-strong bg-canvas px-3 py-2 text-body-lg"
+          disabled={inFlight}
+          placeholder={inFlight ? 'Questions open when indexing has finished.' : 'For example: Where is the owner form validated?'}
+          className="w-full rounded border border-line-strong bg-canvas px-3 py-2 text-body-lg disabled:cursor-not-allowed disabled:opacity-60"
         />
         {question.length > LIMIT * 0.8 && <p className="text-body-sm text-muted" aria-live="polite">{question.length} / {LIMIT}</p>}
         <div className="flex flex-wrap items-center gap-2">
-          <Button type="submit" variant="ai" icon="sparkle" busy={ask.isPending} disabled={!searchable || question.trim() === ''}>
-            {ask.isPending ? 'Asking…' : 'Ask'}
+          <Button type="submit" variant="ai" icon="sparkle" busy={ask.isPending} disabled={!searchable || question.trim() === ''} title={inFlight ? 'Questions open when indexing has finished' : undefined}>
+            {ask.isPending ? 'Asking…' : inFlight ? 'Indexing…' : 'Ask'}
           </Button>
           {turns.length === 0 &&
             EXAMPLES.map((example) => (
-              <button key={example} type="button" onClick={() => setQuestion(example)} className="rounded border border-line-strong px-2 py-1 text-body-sm text-fg-2 hover:bg-raised">
+              <button key={example} type="button" disabled={inFlight} onClick={() => setQuestion(example)} className="rounded border border-line-strong px-2 py-1 text-body-sm text-fg-2 hover:bg-raised disabled:cursor-not-allowed disabled:opacity-50">
                 {example}
               </button>
             ))}
-          {!searchable && index.data && (
-            <span className="text-body-sm text-muted">
-              {isIndexInFlight(index.data.status) ? 'Indexing is running. Questions open when it finishes.' : 'Index this snapshot to ask questions.'}
-            </span>
-          )}
+          {!searchable && !inFlight && index.data && <span className="text-body-sm text-muted">Index this snapshot to ask questions.</span>}
         </div>
         {ask.isPending && (
           <p role="status" className="text-body-sm text-muted">

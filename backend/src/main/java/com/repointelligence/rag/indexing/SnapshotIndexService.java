@@ -1,5 +1,6 @@
 package com.repointelligence.rag.indexing;
 
+import com.repointelligence.ai.provider.AIProperties;
 import com.repointelligence.common.exception.ResourceNotFoundException;
 import com.repointelligence.common.exception.TooManyJobsException;
 import com.repointelligence.rag.api.IndexStatusDTO;
@@ -46,12 +47,14 @@ public class SnapshotIndexService {
 
 	private final com.repointelligence.rag.embedding.EmbeddingStore embeddings;
 
+	private final AIProperties aiProperties;
+
 	private final Clock clock;
 
 	public SnapshotIndexService(SnapshotIndexRepository indexes, RepositorySnapshotRepository snapshots,
 			ReportService reports, SnapshotIndexer indexer, @Qualifier("ragIndexExecutor") ThreadPoolTaskExecutor executor,
 			TransactionTemplate transactions, VectorStore vectorStore,
-			com.repointelligence.rag.embedding.EmbeddingStore embeddings, Clock clock) {
+			com.repointelligence.rag.embedding.EmbeddingStore embeddings, Clock clock, AIProperties aiProperties) {
 		this.indexes = indexes;
 		this.snapshots = snapshots;
 		this.reports = reports;
@@ -61,6 +64,7 @@ public class SnapshotIndexService {
 		this.vectorStore = vectorStore;
 		this.embeddings = embeddings;
 		this.clock = clock;
+		this.aiProperties = aiProperties;
 	}
 
 	public IndexStatusDTO status(UUID repositoryId, UUID snapshotId) {
@@ -129,7 +133,7 @@ public class SnapshotIndexService {
 	IndexStatusDTO notIndexed(UUID snapshotId) {
 		return new IndexStatusDTO(snapshotId, IndexStatus.NOT_INDEXED, null, null, null, null, null, null, null, null,
 				null, null, null, null, "This snapshot has not been indexed yet.", List.of(), null, null, null,
-				vectorStore.name());
+				vectorStore.name(), null);
 	}
 
 	IndexStatusDTO toDto(SnapshotIndex index) {
@@ -138,7 +142,8 @@ public class SnapshotIndexService {
 				index.getEmbeddingModelVersion(), index.getEmbeddingDimensions(), index.getFilesIndexed(),
 				index.getFilesSkipped(), index.getChunkCount(), index.getEmbeddedChunks(), index.getReusedEmbeddings(),
 				index.getNewEmbeddings(), index.getDetail(), index.getWarnings(), index.getRequestedAt(),
-				index.getStartedAt(), index.getCompletedAt(), vectorStore.name());
+				index.getStartedAt(), index.getCompletedAt(), vectorStore.name(),
+				index.getStatus().inFlight() ? IndexTimeEstimate.embeddingSeconds(aiProperties, index.getChunkCount()) : null);
 	}
 
 }

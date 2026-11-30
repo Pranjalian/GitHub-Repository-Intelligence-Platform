@@ -117,9 +117,12 @@ describe('search page', () => {
     stub(indexStatus('INDEXING'))
     renderPage(<SearchPage />, route)
 
-    expect(await screen.findByText('Indexing is running')).toBeInTheDocument()
-    expect(screen.getByText(/Text search opens when the index is ready/)).toBeInTheDocument()
+    expect(await screen.findByText(/Indexing is in progress\. Text search opens when it finishes; Symbol search works now\./)).toBeInTheDocument()
     expect(screen.queryByText('Not indexed')).toBeNull()
+    // Text is not offered while it cannot be answered: the page works as Symbol search instead of waiting and refusing
+    expect(screen.getByRole('radio', { name: 'Text' })).toBeDisabled()
+    expect(screen.getByRole('radio', { name: 'Symbol' })).toBeChecked()
+    expect(screen.getByLabelText('Search query')).toHaveAttribute('placeholder', expect.stringContaining('Identifier'))
   })
 
   it('shows text results with their scrubbed snippet as plain text and the filters it sent', async () => {
