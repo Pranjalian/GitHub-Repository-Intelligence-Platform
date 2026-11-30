@@ -2111,9 +2111,9 @@ After each MVP, verify that **all prior exit criteria still pass**:
 
 # Appendix C: Recommendations
 
-### C.1 Configure a GitHub token for local runs
+### C.1 Configure a GitHub token for local runs (done on the deployed instance, 2026-11-30)
 
-**Status:** recommended, not done. As of 2026-11-21 no `GITHUB_TOKEN` is configured (no `.env`, empty in the backend container). Public repositories still work, but GitHub allows only **60 API requests per hour** per network without a token, versus **5,000** with one. Each analysis uses several requests (repository metadata, commit resolution, tarball download), so unauthenticated use quickly hits the limit; the platform then fails fast with a "retry after" time (Step 1.3).
+**Status:** done on the deployed instance (2026-11-30): `GITHUB_TOKEN` is set in the hosting dashboard's variables. The token itself was checked against `api.github.com/rate_limit` (core limit 5000, i.e. authenticated). The token was rotated and the service redeployed (2026-11-30). Verified on the deployed instance: analyses of public repositories complete without the rate-limit failure, and the token does not appear in the logs. Local Docker runs: not confirmed (as of 2026-11-21 there was no `.env` and the variable was empty in the backend container). Public repositories still work, but GitHub allows only **60 API requests per hour** per network without a token, versus **5,000** with one. Each analysis uses several requests (repository metadata, commit resolution, tarball download), so unauthenticated use quickly hits the limit; the platform then fails fast with a "retry after" time (Step 1.3).
 
 **Steps:**
 1. On GitHub: **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**. Name it (for example `repo-intelligence-local`), set an expiry, choose **Repository access: Public repositories (read-only)**, add **no** permissions, generate and copy the `github_pat_...` value.
