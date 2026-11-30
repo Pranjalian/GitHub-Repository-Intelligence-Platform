@@ -254,7 +254,11 @@ describe('report dashboard', () => {
     expect(link.getAttribute('href')).toContain('category=SECURITY')
     expect(link.getAttribute('href')).not.toContain('owasp=')
 
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'OWASP Top 10' }), 'A07')
+    const owasp = screen.getByRole('combobox', { name: 'OWASP Top 10' })
+    // all ten categories are offered (plus the "all" entry)
+    expect(within(owasp).getAllByRole('option')).toHaveLength(11)
+    expect(within(owasp).getByRole('option', { name: 'A10 Server-Side Request Forgery' })).toBeInTheDocument()
+    await userEvent.selectOptions(owasp, 'A07')
     await waitFor(() => expect(screen.getByRole('link', { name: /Export SARIF/ }).getAttribute('href')).toContain('owasp=A07'))
   })
 

@@ -159,7 +159,7 @@ public class SemgrepSecurityAnalyzer implements SecurityAnalyzer {
 			int endLine = match.path("end").path("line").asInt(startLine);
 			JsonNode extra = match.path("extra");
 			String message = extra.path("message").asString("Semgrep rule matched");
-			String ruleId = match.path("check_id").asString("semgrep");
+			String ruleId = ruleId(match.path("check_id").asString("semgrep"));
 			Map<String, Object> evidence = new LinkedHashMap<>();
 			evidence.put("rule", ruleId);
 			String excerpt = excerpt(context, path, startLine);
@@ -196,6 +196,17 @@ public class SemgrepSecurityAnalyzer implements SecurityAnalyzer {
 		result.limitation("Coverage: " + scanned.size() + " file(s) scanned, " + skipped.size()
 				+ " skipped, with rule files " + ruleFiles + ".");
 		return result.build();
+	}
+
+	/**
+	 * Semgrep prefixes a rule's id with the dotted path of the rule file it came from (for example
+	 * {@code tmp.rules.repointel.java.weak-hash}), which differs between runs and machines. All vendored rules are
+	 * named {@code repointel.<language>.<name>}, so the id is cut back to that, which keeps stored findings and the
+	 * CWE/OWASP mapping stable. An id without that marker is kept as it is.
+	 */
+	static String ruleId(String checkId) {
+		int at = checkId.indexOf("repointel.");
+		return at > 0 ? checkId.substring(at) : checkId;
 	}
 
 	private static Severity severity(String semgrep) {

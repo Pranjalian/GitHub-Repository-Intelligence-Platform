@@ -86,3 +86,58 @@ rules:
     pattern-either:
       - pattern: $H.csrf().disable()
       - pattern: $H.csrf($C -> $C.disable())
+
+  # --- OWASP A05 Security Misconfiguration -------------------------------------------------------------------
+  - id: repointel.java.cors-allow-all-origins
+    languages: [java]
+    severity: WARNING
+    message: Cross-origin requests are allowed from every origin. List the exact origins that need access instead of "*", especially when credentials are used.
+    metadata:
+      category: security-misconfiguration
+    pattern-either:
+      - pattern: '@CrossOrigin("*")'
+      - pattern: '@CrossOrigin(origins = "*")'
+      - pattern: $R.allowedOrigins("*")
+
+  - id: repointel.java.cookie-not-http-only
+    languages: [java]
+    severity: WARNING
+    message: A cookie is explicitly made readable by scripts (HttpOnly false), so a cross-site scripting flaw could steal it. Set HttpOnly to true for cookies that carry a session or token.
+    metadata:
+      category: security-misconfiguration
+    pattern: $C.setHttpOnly(false)
+
+  - id: repointel.java.cookie-not-secure
+    languages: [java]
+    severity: WARNING
+    message: A cookie is explicitly allowed over plain HTTP (Secure false). Set Secure to true so it is only sent over HTTPS.
+    metadata:
+      category: security-misconfiguration
+    pattern: $C.setSecure(false)
+
+  # --- OWASP A10 Server-Side Request Forgery -----------------------------------------------------------------
+  - id: repointel.java.ssrf-request-parameter
+    mode: taint
+    languages: [java]
+    severity: WARNING
+    message: A request parameter reaches an outgoing HTTP call. An attacker can make the server call internal addresses (cloud metadata, internal services). Check the target against an allow-list of hosts before calling it.
+    metadata:
+      category: server-side-request-forgery
+    pattern-sources:
+      - pattern: $REQ.getParameter(...)
+    pattern-sinks:
+      - pattern: new URL(...)
+      - pattern: new URI(...)
+      - pattern: $RT.getForObject(...)
+      - pattern: $RT.getForEntity(...)
+      - pattern: $RT.postForObject(...)
+      - pattern: $RT.exchange(...)
+
+  # --- OWASP A04 Insecure Design (limited: most design flaws cannot be found by a static pattern) -------------
+  - id: repointel.java.stack-trace-printed
+    languages: [java]
+    severity: INFO
+    message: A stack trace is printed to the standard error stream, which usually ends up in shared logs or in a response. Log the exception through the logging framework and return a generic message to callers.
+    metadata:
+      category: information-exposure
+    pattern: $E.printStackTrace()

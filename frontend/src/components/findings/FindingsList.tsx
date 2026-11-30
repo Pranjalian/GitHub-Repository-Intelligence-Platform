@@ -30,15 +30,18 @@ const SEVERITY_NOTE: Record<Severity, string> = {
 }
 const PAGE_SIZE = 50
 
-/** The OWASP Top 10 (2021) categories the platform can tag (A04, A05 and A10 have no mapped rule yet). */
+/** The OWASP Top 10 (2021) categories the platform tags (A04 has a single pattern: insecure design is mostly not statically detectable). */
 const OWASP_CHOICES: [string, string][] = [
   ['A01', 'A01 Broken Access Control'],
   ['A02', 'A02 Cryptographic Failures'],
   ['A03', 'A03 Injection'],
+  ['A04', 'A04 Insecure Design'],
+  ['A05', 'A05 Security Misconfiguration'],
   ['A06', 'A06 Vulnerable and Outdated Components'],
   ['A07', 'A07 Identification and Authentication Failures'],
   ['A08', 'A08 Software and Data Integrity Failures'],
   ['A09', 'A09 Security Logging and Monitoring Failures'],
+  ['A10', 'A10 Server-Side Request Forgery'],
 ]
 
 type Group = 'none' | 'severity' | 'rule'

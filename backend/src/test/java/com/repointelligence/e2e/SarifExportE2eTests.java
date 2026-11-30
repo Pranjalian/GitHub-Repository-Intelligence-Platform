@@ -77,4 +77,24 @@ class SarifExportE2eTests extends E2eTestBase {
 		mockMvc.perform(get(base(a) + "/findings/export?format=csv")).andExpect(status().isBadRequest());
 	}
 
+	@Test
+	void theNewCategoriesFilterAndTagFindingsEvenWhenTheStoredRuleIdCarriesSemgrepsPathPrefix() throws Exception {
+		Analysis a = analyze("acme", "shop", SHA, RagIndexE2eTests.shop().build());
+		for (String rule : new String[] { "tmp.rules.repointel.java.cors-allow-all-origins", "repointel.java.ssrf-request-parameter",
+				"repointel.java.stack-trace-printed" }) {
+			jdbc.update("""
+					INSERT INTO analysis_finding (snapshot_id, run_id, analyzer_id, category, rule_id, severity, confidence, title,
+					    analysis_method, fingerprint)
+					VALUES (?::uuid, ?::uuid, 'semgrep-security-analyzer', 'SECURITY', ?, 'MEDIUM', 'LIKELY', 'x', 'DETERMINISTIC_SCANNER', ?)
+					""", a.snapshotId(), a.runId(), rule, "fp-" + rule);
+		}
+
+		for (String[] expected : new String[][] { { "A05", "CWE-942" }, { "A10", "CWE-918" }, { "A04", "CWE-209" } }) {
+			String listed = getJson(base(a) + "/findings?owasp=" + expected[0] + "&size=100");
+			List<List<String>> cwe = JsonPath.read(listed, "$.items[*].tags.cwe");
+			assertThat(cwe).as(expected[0]).hasSize(1);
+			assertThat(cwe.get(0)).containsExactly(expected[1]);
+		}
+	}
+
 }

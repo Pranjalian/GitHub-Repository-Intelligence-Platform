@@ -62,7 +62,13 @@ final class ReportSpecifications {
 			}
 			if (owaspCode != null) {
 				// rules mapped to the category, plus (for A06) the advisories raised by the dependency analyzers
-				var byRule = root.get("ruleId").in(SecurityTaxonomy.ruleIdsFor(owaspCode));
+				// equal to the rule id, or ending in it (older findings carry Semgrep's file-path prefix: "path.repointel.java.x")
+				List<Predicate> ruleMatches = new ArrayList<>();
+				for (String id : SecurityTaxonomy.ruleIdsFor(owaspCode)) {
+					ruleMatches.add(cb.equal(root.get("ruleId"), id));
+					ruleMatches.add(cb.like(root.get("ruleId"), "%." + escapeLike(id), '\\'));
+				}
+				Predicate byRule = ruleMatches.isEmpty() ? cb.disjunction() : cb.or(ruleMatches.toArray(new Predicate[0]));
 				if (SecurityTaxonomy.includesAdvisories(owaspCode)) {
 					where.add(cb.or(byRule, cb.and(cb.equal(root.get("category"), AnalysisCategory.SECURITY),
 							cb.like(root.get("analyzerId"), "%" + SecurityTaxonomy.ADVISORY_ANALYZER_SUFFIX))));
