@@ -1861,7 +1861,7 @@ MVP 7 was executed without MVP 6. Everything below was **not built** and is **no
 - [x] B. Investigation **progress** screen (no Stitch design; built from design-system parts): steps by specialist, Cancel, budget meters, budget-exceeded state
 - [x] C. Report at `/investigations/:investigationId`
 - [x] D. Audit trail at `/investigations/:investigationId/audit`
-- [ ] The Step 7.13 unit and integration tests (start -> progress -> report -> audit trail) and the "no raw secret in the audit trail" test are done (`Investigations.test.tsx`, 20 tests); axe checks in both themes and responsive checks are NOT done (not ticked)
+- [ ] The Step 7.13 unit and integration tests (start -> progress -> report -> audit trail) and the "no raw secret in the audit trail" test are done (`Investigations.test.tsx`, 20 tests); axe checks in both themes are done (`a11y.investigations.test.tsx`, 10 tests, colour contrast covered by the token test as for the other pages); the responsive check is written (`e2e/investigations-responsive.spec.ts`) but has NOT been run because it needs the Docker stack (not ticked)
 - [x] Sidebar and header (the nav item already existed; placeholder removed, README and architecture updated): the Investigations nav item and any "AI pill" wiring that the placeholder skipped; remove the placeholder text and the "needs MVP 6" notes in the README (UI tour, Known limitations) and `docs/architecture.md`
 
 **Exit criteria and matrix rows to tick afterwards:**
@@ -2218,7 +2218,7 @@ After each MVP, verify that **all prior exit criteria still pass**:
 
 **Status:** recommended, not scheduled.
 - Docker run and a human review of the three screens in both themes (not possible on the build machine); add them to the Playwright check.
-- axe and responsive checks for the investigation pages (Step 7.13 tests not done).
+- Run `e2e/investigations-responsive.spec.ts` against the Docker stack (axe checks are done).
 - Source excerpts in the specialist AI steps (today only the synthesis gets a few).
 - A progress stream (SSE) instead of 1.5 s polling; per-user or per-window budgets.
 - Sign the ledger hash (a key) if the audit must resist someone who can rewrite the database.
