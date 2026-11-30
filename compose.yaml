@@ -84,6 +84,11 @@ services:
       # Change-impact analysis (MVP 5); it reads the stored dependency graph and needs no AI.
       IMPACT_DEFAULT_DEPTH: ${IMPACT_DEFAULT_DEPTH:-3}
       IMPACT_MAX_DEPTH: ${IMPACT_MAX_DEPTH:-6}
+      # Investigation budgets (MVP 6). The defaults match application.yml.
+      AGENT_TOP_RISKS_MAX_AI_CALLS: ${AGENT_TOP_RISKS_MAX_AI_CALLS:-6}
+      AGENT_TOP_RISKS_MAX_TOKENS: ${AGENT_TOP_RISKS_MAX_TOKENS:-40000}
+      AGENT_FULL_REVIEW_MAX_AI_CALLS: ${AGENT_FULL_REVIEW_MAX_AI_CALLS:-12}
+      AGENT_FULL_REVIEW_MAX_TOKENS: ${AGENT_FULL_REVIEW_MAX_TOKENS:-90000}
     extra_hosts:
       # lets the backend reach an Ollama on the host on Linux too (Docker Desktop has this built in)
       - "host.docker.internal:host-gateway"
