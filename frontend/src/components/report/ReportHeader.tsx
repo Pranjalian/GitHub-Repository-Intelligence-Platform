@@ -1,4 +1,5 @@
 import { analyzeRepository } from '../../api/repositories'
+import { useRefreshAfterSubmit } from '../../hooks/useAnalyzeRepository'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { formatDateTime, formatDuration, shortSha } from '../../lib/format'
@@ -24,6 +25,7 @@ export default function ReportHeader({
   durationMs?: number | null
 }) {
   const navigate = useNavigate()
+  const refresh = useRefreshAfterSubmit()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const run = selected.latestRun
@@ -34,6 +36,7 @@ export default function ReportHeader({
     setError(null)
     try {
       const response = await analyzeRepository(repository.canonicalUrl, true)
+      await refresh()
       navigate(`/repositories/${response.repositoryId}?snapshot=${response.snapshotId}&run=${response.analysisRunId}`)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not start the analysis')

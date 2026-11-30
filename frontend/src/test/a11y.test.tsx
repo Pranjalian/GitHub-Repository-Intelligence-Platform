@@ -22,6 +22,9 @@ import { server } from './server'
 import { makeQueryClient } from './utils'
 import type { Finding, ReportSection } from '../types/api'
 
+// axe walks a whole rendered page; with the whole suite running in parallel the default 5 s is too tight
+vi.setConfig({ testTimeout: 20_000 })
+
 vi.mock('../lib/mermaid', () => ({ getMermaid: () => Promise.resolve({ run: () => Promise.resolve() }) }))
 
 const BASE = `/api/v1/repositories/${REPO_ID}`

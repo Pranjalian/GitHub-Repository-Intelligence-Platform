@@ -86,6 +86,7 @@ export default function AnalysisProgress({ runId, pollIntervalMs }: { runId: str
     if (!status) return
     void queryClient.invalidateQueries({ queryKey: ['snapshots'] })
     void queryClient.invalidateQueries({ queryKey: ['repository'] })
+    void queryClient.invalidateQueries({ queryKey: ['report'] })
     void queryClient.invalidateQueries({ queryKey: ['repositories'] })
   }, [status, queryClient])
   const active = !!run && !isTerminal(run.status)

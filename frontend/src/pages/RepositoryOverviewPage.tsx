@@ -99,7 +99,8 @@ function ReportTab({ repositoryId, snapshotId, report, tab, logOpen }: { reposit
   if (!category || tab === 'overview') {
     return (
       <div className="space-y-5">
-        <RunLog runId={report.run.id} defaultOpen={logOpen} />
+        {/* keyed by run: when a fresh report replaces the cached one of the previous run, the log starts open again */}
+        <RunLog key={report.run.id} runId={report.run.id} defaultOpen={logOpen} />
         <OverviewTab report={report} repositoryId={repositoryId} snapshotId={snapshotId} />
       </div>
     )

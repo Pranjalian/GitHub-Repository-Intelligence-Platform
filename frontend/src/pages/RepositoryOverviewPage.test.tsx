@@ -118,6 +118,34 @@ describe('RepositoryOverviewPage', () => {
   })
 })
 
+describe('Re-analyze', () => {
+  it('switches the page to the progress of the new run instead of the previous finished report', async () => {
+    let started = false
+    const analyzing = { ...snapshot(SNAP_NEW, SHA_NEW, 'ANALYZING') }
+    server.use(
+      http.get(`/api/v1/repositories/${REPO_ID}`, () => HttpResponse.json(repository(started ? analyzing : snapshot(SNAP_NEW, SHA_NEW, 'COMPLETED')))),
+      // the list is what the page reads the latest run from: it changes only after the new run was submitted
+      http.get(`/api/v1/repositories/${REPO_ID}/snapshots`, () => {
+        const items = [started ? analyzing : snapshot(SNAP_NEW, SHA_NEW, 'COMPLETED')]
+        return HttpResponse.json({ items, page: 0, size: 50, totalElements: 1, totalPages: 1 })
+      }),
+      http.get(`/api/v1/repositories/${REPO_ID}/reports/:snapshotId`, () => HttpResponse.json(report(SNAP_NEW, SHA_NEW))),
+      http.post('/api/v1/repositories/analyze', () => {
+        started = true
+        return HttpResponse.json({ repositoryId: REPO_ID, snapshotId: SNAP_NEW, analysisRunId: RUN_ID, commitSha: SHA_NEW, reused: false }, { status: 202 })
+      }),
+      http.get(`/api/v1/analysis-runs/${RUN_ID}`, () => HttpResponse.json(run('ANALYZING', { phase: 'ANALYZING' }))),
+    )
+    renderOverview()
+    expect(await screen.findByRole('region', { name: 'Capability matrix' })).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Re-analyze' }))
+
+    expect(await screen.findByRole('region', { name: 'Analysis progress' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Capability matrix' })).not.toBeInTheDocument())
+  })
+})
+
 describe('run log after the run has finished', () => {
   const sources: { url: string; emit: (data: object) => void; closed: boolean }[] = []
 

@@ -5,6 +5,7 @@ import { Badge, Button, CopyButton, EmptyState, ErrorState, FilterChip, Icon, In
 import RemoveRepository from '../components/repository/RemoveRepository'
 import { Pagination } from '../components/ui/Data'
 import { useRepositories, useRepositoryStats } from '../hooks/queries'
+import { useRefreshAfterSubmit } from '../hooks/useAnalyzeRepository'
 import { formatDateTime, relativeTime, shortSha } from '../lib/format'
 import type { Repository, RepositorySummary, RunStatus, Severity } from '../types/api'
 
@@ -70,6 +71,7 @@ function IndexMarker({ repository }: { repository: Repository }) {
 
 function RepositoryRow({ repository }: { repository: Repository }) {
   const navigate = useNavigate()
+  const refresh = useRefreshAfterSubmit()
   const [retrying, setRetrying] = useState(false)
   const [retryError, setRetryError] = useState<string | null>(null)
   const snapshot = repository.latestSnapshot
@@ -83,6 +85,7 @@ function RepositoryRow({ repository }: { repository: Repository }) {
     setRetryError(null)
     try {
       const response = await analyzeRepository(repository.canonicalUrl, true)
+      await refresh()
       navigate(`/repositories/${response.repositoryId}?snapshot=${response.snapshotId}&run=${response.analysisRunId}`)
     } catch (error) {
       setRetryError(error instanceof Error ? error.message : 'Retry failed')
