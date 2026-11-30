@@ -43,4 +43,14 @@ test('the progress page streams the live log of a run to its finished line', asy
   await expect
     .poll(async () => (await (await request.get(`/api/v1/analysis-runs/${run.analysisRunId}`)).json()).completedAt, { timeout: 60_000 })
     .not.toBeNull()
+
+  // after the run: the same address (what the person lands on after pressing Analyze) shows the report with the
+  // run log already open and the whole log replayed, so it can still be read once the progress panel is gone
+  await page.goto(`/repositories/${run.repositoryId}?snapshot=${run.snapshotId}&run=${run.analysisRunId}`)
+  const runLog = page.getByRole('region', { name: 'Run log' })
+  await expect(runLog).toBeVisible({ timeout: 30_000 })
+  await expect(runLog.getByText('Analysis started')).toBeVisible()
+  await expect(runLog.getByText(/Analysis finished: /)).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Capability matrix' })).toBeVisible()
+  expect(problems).toEqual([])
 })

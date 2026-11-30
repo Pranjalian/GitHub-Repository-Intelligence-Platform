@@ -1,5 +1,6 @@
 import { useSearchParams } from 'react-router'
 import AnalysisProgress from '../components/analysis/AnalysisProgress'
+import RunLog from '../components/analysis/RunLog'
 import ArchitectureSection from '../components/architecture/ArchitectureSection'
 import DependencyTable from '../components/dependencies/DependencyTable'
 import FindingsList from '../components/findings/FindingsList'
@@ -82,19 +83,26 @@ export default function RepositoryOverviewPage({ pollIntervalMs }: { pollInterva
       {completed && report.error && (
         <ErrorState title="Could not load the report" message={report.error.message} action={<Button onClick={() => report.refetch()}>Retry</Button>} />
       )}
-      {completed && report.data && <ReportTab repositoryId={repositoryId} snapshotId={selected.id} report={report.data} tab={tab} />}
+      {completed && report.data && (
+        <ReportTab repositoryId={repositoryId} snapshotId={selected.id} report={report.data} tab={tab} logOpen={searchParams.get('run') === report.data.run.id} />
+      )}
     </div>
   )
 }
 
-function ReportTab({ repositoryId, snapshotId, report, tab }: { repositoryId: string; snapshotId: string; report: ConsolidatedReport; tab: string }) {
+function ReportTab({ repositoryId, snapshotId, report, tab, logOpen }: { repositoryId: string; snapshotId: string; report: ConsolidatedReport; tab: string; logOpen: boolean }) {
   const modules = report.structure.modules.map((m) => m.path)
   const category = TAB_CATEGORY[tab]
   const section = report.sections.find((s) => s.category === category)
   const analyzed = !!section && (section.status === 'COMPLETED' || section.status === 'COMPLETED_WITH_WARNINGS')
 
   if (!category || tab === 'overview') {
-    return <OverviewTab report={report} repositoryId={repositoryId} snapshotId={snapshotId} />
+    return (
+      <div className="space-y-5">
+        <RunLog runId={report.run.id} defaultOpen={logOpen} />
+        <OverviewTab report={report} repositoryId={repositoryId} snapshotId={snapshotId} />
+      </div>
+    )
   }
   if (!analyzed) {
     return (

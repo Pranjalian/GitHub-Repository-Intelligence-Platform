@@ -1,6 +1,7 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
+import { afterEach, vi } from 'vitest'
 import {
   REPO_ID,
   RUN_ID,
@@ -114,5 +115,73 @@ describe('RepositoryOverviewPage', () => {
     renderOverview()
 
     expect(await screen.findByText('Nothing analyzed yet')).toBeInTheDocument()
+  })
+})
+
+describe('run log after the run has finished', () => {
+  const sources: { url: string; emit: (data: object) => void; closed: boolean }[] = []
+
+  class FakeEventSource {
+    static CLOSED = 2
+    readyState = 1
+    onopen: (() => void) | null = null
+    onerror: (() => void) | null = null
+    private listeners: ((m: MessageEvent<string>) => void)[] = []
+    private entry: { url: string; emit: (data: object) => void; closed: boolean }
+    constructor(url: string) {
+      this.entry = { url, closed: false, emit: (data) => this.listeners.forEach((l) => l({ data: JSON.stringify(data) } as MessageEvent<string>)) }
+      sources.push(this.entry)
+    }
+    addEventListener(_type: string, listener: (m: MessageEvent<string>) => void) {
+      this.listeners.push(listener)
+    }
+    close() {
+      this.entry.closed = true
+    }
+  }
+
+  afterEach(() => {
+    sources.length = 0
+    vi.unstubAllGlobals()
+  })
+
+  const finishedLine = { seq: 1, at: '2026-11-19T10:00:00Z', kind: 'RUN', level: 'INFO', message: 'Analysis started', analyzerId: null, status: 'STARTED', durationMs: null, counts: {} }
+
+  it('is collapsed on a plain visit and opens no stream until asked', async () => {
+    vi.stubGlobal('EventSource', FakeEventSource)
+    stubRepository()
+    renderOverview()
+
+    const details = (await screen.findByText('Run log')).closest('details')!
+    expect(details).not.toHaveAttribute('open')
+    expect(sources).toHaveLength(0)
+
+    await userEvent.click(screen.getByText('Run log'))
+    await waitFor(() => expect(sources).toHaveLength(1))
+    expect(sources[0].url).toBe(`/api/v1/analysis-runs/${RUN_ID}/events`)
+    act(() => sources[0].emit(finishedLine))
+    expect(await screen.findByText('Analysis started')).toBeInTheDocument()
+  })
+
+  it('is open from the start right after the run was submitted (?run= is the report run), replaying the log', async () => {
+    vi.stubGlobal('EventSource', FakeEventSource)
+    stubRepository()
+    renderOverview(`?snapshot=${SNAP_NEW}&run=${RUN_ID}`)
+
+    const details = (await screen.findAllByText('Run log'))[0].closest('details')!
+    expect(details).toHaveAttribute('open')
+    await waitFor(() => expect(sources).toHaveLength(1))
+    act(() => sources[0].emit(finishedLine))
+    expect(await screen.findByText('Analysis started')).toBeInTheDocument()
+  })
+
+  it('is only on the Overview tab', async () => {
+    vi.stubGlobal('EventSource', FakeEventSource)
+    const requested = stubRepository()
+    renderOverview('?tab=code-quality')
+    // the report has loaded (its tab is showing) before we look for the log
+    await waitFor(() => expect(requested).toContain(SNAP_NEW))
+    await screen.findByTitle(SHA_NEW)
+    expect(screen.queryByText('Run log')).toBeNull()
   })
 })

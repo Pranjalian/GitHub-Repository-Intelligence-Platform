@@ -27,7 +27,7 @@ function counts(event: RunEvent): string {
  * facts the platform recorded, scrubbed of secrets and bounded; raw output of a scanner is never shown here. It
  * works for a finished run too (the log is kept in memory for a while), and says so when there is nothing to show.
  */
-export default function LiveLog({ runId }: { runId: string }) {
+export default function LiveLog({ runId, title = 'Live log' }: { runId: string; title?: string }) {
   const { events, state } = useRunEvents(runId)
   const end = useRef<HTMLDivElement>(null)
 
@@ -38,9 +38,9 @@ export default function LiveLog({ runId }: { runId: string }) {
   if (state === 'unavailable' && events.length === 0) return null
 
   return (
-    <section aria-label="Live log" className="rounded-lg border border-line bg-surface">
+    <section aria-label={title} className="rounded-lg border border-line bg-surface">
       <header className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2">
-        <h3 className="font-mono text-label-sm uppercase tracking-wider text-muted">Live log</h3>
+        <h3 className="font-mono text-label-sm uppercase tracking-wider text-muted">{title}</h3>
         <Badge tone={state === 'live' ? 'running' : 'neutral'}>{STATE_TEXT[state]}</Badge>
         <span className="text-body-sm text-muted">Secrets removed · bounded · no raw tool output</span>
       </header>
