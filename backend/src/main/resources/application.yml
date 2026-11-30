@@ -291,3 +291,28 @@ impact:
   suggestion-candidates: 40
   # Components drawn in the Mermaid dependency chain.
   diagram-nodes: 30
+
+agent:
+  # Agentic investigations (MVP 6): read-only, budgeted, audited. The deterministic part needs no AI; AI calls
+  # go through the AI gateway (ai.*) and are also capped here. Budgets are per investigation.
+  types:
+    top-risks:
+      max-ai-calls: ${AGENT_TOP_RISKS_MAX_AI_CALLS:6}
+      max-tokens: ${AGENT_TOP_RISKS_MAX_TOKENS:40000}
+      max-tool-invocations: 40
+      max-duration: PT5M
+    full-review:
+      max-ai-calls: ${AGENT_FULL_REVIEW_MAX_AI_CALLS:12}
+      max-tokens: ${AGENT_FULL_REVIEW_MAX_TOKENS:90000}
+      max-tool-invocations: 80
+      max-duration: PT10M
+  max-concurrent-runs: 2
+  queue-capacity: 10
+  # Findings one tool call reads per category (the rest are counted and reported as cut off).
+  max-findings-per-category: 300
+  max-priority-items: 10
+  # Top-ranked Java files whose impact the Impact specialist analyses.
+  impact-targets: 3
+  # Source excerpts (of the top-ranked risks) added to the synthesis step; 0 turns them off.
+  source-excerpts: 3
+  excerpt-lines: 40

@@ -1,6 +1,7 @@
 package com.repointelligence.ai.application;
 
 import com.repointelligence.ai.domain.AICacheEntry;
+import com.repointelligence.ai.domain.AIUsageRecord;
 import com.repointelligence.ai.prompt.EvidenceBlock;
 import com.repointelligence.ai.prompt.PromptAssembler;
 import com.repointelligence.ai.prompt.PromptTemplate;
@@ -162,14 +163,14 @@ public class AIGateway {
 					estimatedInput, null, 0L, null);
 			return new GatewayResult(AIStatus.OK, entry.getContent(), entry.getStructured(), service.getProviderId(),
 					entry.getAnsweredModel(), promptVersion, true, decision.fallback(), null, included,
-					scrubbed.withheldLines(), List.of(), entry.getCreatedAt());
+					scrubbed.withheldLines(), List.of(), entry.getCreatedAt(), null);
 		}
 
 		// 6. call budget
 		GatewayRequest.CallBudget budget = budget(request);
 		if (!reserve(budget)) {
 			return new GatewayResult(AIStatus.SKIPPED, null, null, service.getProviderId(), model, promptVersion, false,
-					decision.fallback(), budget.exhausted(), included, scrubbed.withheldLines(), List.of(), null);
+					decision.fallback(), budget.exhausted(), included, scrubbed.withheldLines(), List.of(), null, null);
 		}
 		try {
 			// 7. provider call (timeout and retry limit inside the adapter)
@@ -221,13 +222,17 @@ public class AIGateway {
 
 			// 9. usage record
 			Integer estimatedOutput = content == null ? null : estimator.estimate(content);
-			record(request, service.getProviderId(), answeredModel, response.status(), false, response.inputTokens(),
-					response.outputTokens(), estimatedInput, estimatedOutput, latency, response.detail());
+			AIUsageRecord usageRecord = record(request, service.getProviderId(), answeredModel, response.status(), false,
+					response.inputTokens(), response.outputTokens(), estimatedInput, estimatedOutput, latency,
+					response.detail());
+			GatewayResult.Usage callUsage = new GatewayResult.Usage(response.inputTokens(), response.outputTokens(),
+					estimatedInput, estimatedOutput, latency, usageRecord == null ? null : usageRecord.getEstimatedCost(),
+					usageRecord == null ? null : usageRecord.getCurrency());
 
 			if (!response.isOk()) {
 				return new GatewayResult(response.status(), null, null, service.getProviderId(), answeredModel,
 						promptVersion, false, decision.fallback(), response.detail(), included, scrubbed.withheldLines(),
-						List.of(), null);
+						List.of(), null, callUsage);
 			}
 			// 10. cache store
 			cache.store(key, service.getProviderId(), model, promptVersion, feature, request.commitSha(), content,
@@ -235,7 +240,7 @@ public class AIGateway {
 			// 11. AI-generated result
 			return new GatewayResult(AIStatus.OK, content, structured, service.getProviderId(), answeredModel,
 					promptVersion, false, decision.fallback(), null, included, scrubbed.withheldLines(), warnings,
-					clock.instant());
+					clock.instant(), callUsage);
 		}
 		finally {
 			release(budget);
@@ -360,19 +365,21 @@ public class AIGateway {
 		return value.length() <= 40 ? value : value.substring(0, 40) + "...";
 	}
 
-	private void record(GatewayRequest request, String provider, String model, AIStatus status, boolean cacheHit,
-			Integer inputTokens, Integer outputTokens, int estimatedInput, Integer estimatedOutput, Long latency,
-			String detail) {
+	/** Writes the usage record; returns it, or null when accounting failed (which never fails the answer). */
+	private AIUsageRecord record(GatewayRequest request, String provider, String model, AIStatus status,
+			boolean cacheHit, Integer inputTokens, Integer outputTokens, int estimatedInput, Integer estimatedOutput,
+			Long latency, String detail) {
 		try {
 			// calls under a feature budget carry no run id, so they never use up an analysis run's insight budget
 			UUID runId = request.budget() == null ? request.runId() : null;
-			usage.record(new AIUsageService.Call(provider, model, request.template().feature(),
+			return usage.record(new AIUsageService.Call(provider, model, request.template().feature(),
 					request.template().promptVersion(), request.repositoryId(), request.snapshotId(), runId, status,
 					cacheHit, inputTokens, outputTokens, estimatedInput, estimatedOutput, latency, detail));
 		}
 		catch (RuntimeException ex) {
 			// usage accounting must not turn a good answer into an error
 			log.warn("Could not record AI usage: {}", ex.getClass().getSimpleName());
+			return null;
 		}
 	}
 

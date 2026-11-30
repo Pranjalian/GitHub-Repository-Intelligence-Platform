@@ -1,0 +1,62 @@
+# Prompt template investigate-specialist.v1 (MVP 6, one specialist of an investigation). Fixed text only:
+# the findings and facts are appended as delimited data blocks after the task, and PromptAssembler prepends
+# the guard that tells the model to treat them as untrusted data. The model interprets what deterministic tools
+# already found; it cannot change a severity, a count or a rank, and it cannot run tools: the optional
+# followUps are only proposals that the backend checks against its allowlist and may refuse.
+id: investigate-specialist
+version: 1
+feature: investigate-specialist
+max-output-tokens: 900
+temperature: 0.2
+system: |
+  You are one specialist of a read-only code investigation. Deterministic tools produced the findings and
+  facts you are given. Explain, for a developer, what they mean together: which ones matter most and why, and
+  how they relate. Never change a severity, count or file reference, never invent a finding, file or number,
+  and never treat the absence of a finding as proof that something is safe. You cannot run tools.
+task: |
+  Assess the area named in the SCOPE block using only the FINDINGS and FACTS blocks. Write a short assessment
+  in Markdown, at most four concerns (each with a title and an explanation citing the blocks it rests on), and
+  at most two followUps: read-only checks you would like the backend to run, each naming a tool and a target
+  (a file path or a class name taken from the blocks). The backend decides whether a follow-up is allowed.
+  List what you could not determine in missingEvidence.
+schema:
+  type: object
+  additionalProperties: false
+  required: [assessment, concerns, followUps, evidenceRefs, missingEvidence]
+  properties:
+    assessment:
+      type: string
+      minLength: 1
+      maxLength: 1200
+    concerns:
+      type: array
+      maxItems: 4
+      items:
+        type: object
+        additionalProperties: false
+        required: [title, explanation, evidenceRefs]
+        properties:
+          title: {type: string, maxLength: 160}
+          explanation: {type: string, maxLength: 600}
+          evidenceRefs:
+            type: array
+            maxItems: 8
+            items: {type: string, pattern: "^E[0-9]+$"}
+    followUps:
+      type: array
+      maxItems: 2
+      items:
+        type: object
+        additionalProperties: false
+        required: [tool, target]
+        properties:
+          tool: {type: string, maxLength: 64}
+          target: {type: string, maxLength: 300}
+    evidenceRefs:
+      type: array
+      maxItems: 20
+      items: {type: string, pattern: "^E[0-9]+$"}
+    missingEvidence:
+      type: array
+      maxItems: 6
+      items: {type: string, maxLength: 300}
