@@ -71,11 +71,23 @@ jobs:
 
       - name: Analyse one repository
         run: |
-          RUN=$(curl -sf -X POST http://localhost:5173/api/v1/repositories/analyze -H 'Content-Type: application/json' \
-            -d "{\"url\":\"${REPOSITORY_URL}\",\"forceRescan\":true}" | node -p "JSON.parse(require('fs').readFileSync(0,'utf8')).analysisRunId")
+          # No "curl -f": on an error it would print nothing and hide the reason. The status and the answer are shown instead.
+          STATUS=""
+          for attempt in 1 2 3; do
+            STATUS=$(curl -s -o response.json -w '%{http_code}' -X POST http://localhost:5173/api/v1/repositories/analyze               -H 'Content-Type: application/json' -d "{\"url\":\"${REPOSITORY_URL}\",\"forceRescan\":true}" || true)
+            echo "attempt $attempt: HTTP ${STATUS:-none}"
+            cat response.json 2>/dev/null || true; echo
+            case "$STATUS" in 200|202) break ;; 502|503|504|000|"") sleep 10 ;; *) break ;; esac
+          done
+          case "$STATUS" in
+            200|202) ;;
+            *) echo "::error::submitting the analysis failed (HTTP ${STATUS:-none}); the answer is printed above"
+               docker compose ps; docker compose logs --tail=100 backend frontend; exit 1 ;;
+          esac
+          RUN=$(node -p "JSON.parse(require('fs').readFileSync('response.json','utf8')).analysisRunId")
           echo "run $RUN"
           for i in $(seq 1 90); do
-            STATUS=$(curl -sf http://localhost:5173/api/v1/analysis-runs/$RUN | node -p "const r=JSON.parse(require('fs').readFileSync(0,'utf8'));r.completedAt?r.status:''")
+            STATUS=$(curl -s http://localhost:5173/api/v1/analysis-runs/$RUN | node -p "try{const r=JSON.parse(require('fs').readFileSync(0,'utf8'));r.completedAt?r.status:''}catch(e){''}")
             if [ -n "$STATUS" ]; then echo "finished: $STATUS"; break; fi
             sleep 5
           done
