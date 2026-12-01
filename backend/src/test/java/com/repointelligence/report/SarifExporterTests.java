@@ -76,4 +76,50 @@ class SarifExporterTests {
 		assertThat(SecurityTaxonomy.isKnownOwaspCode("A99")).isFalse();
 	}
 
+	private static FindingDTO quality(String rule, String title, String description) {
+		return new FindingDTO(UUID.randomUUID(), Severity.MEDIUM, Confidence.LIKELY, AnalysisCategory.CODE_QUALITY, title, description,
+				"src/A.java", 10, 10, ".", rule, "pmd", AnalysisMethod.PARSER, null, null, null, "fp-" + rule + title, FindingTagsDTO.NONE);
+	}
+
+	@Test
+	@SuppressWarnings("unchecked")
+	void securitySeverityIsOnTheSecurityRuleAtItsWorstFindingAndNeverOnQualityRules() {
+		var log = SarifExporter.toSarif(List.of(finding("jwt", Severity.LOW, "a.txt", 1, 1), finding("jwt", Severity.CRITICAL, "b.txt", 2, 2),
+				quality("MissingOverride", "T", "d")), "u", "abc", "1.0");
+
+		var driver = (Map<String, Object>) ((Map<String, Object>) run(log).get("tool")).get("driver");
+		var rules = (List<Map<String, Object>>) driver.get("rules");
+		var jwt = (Map<String, Object>) rules.get(0).get("properties");
+		assertThat(jwt.get("security-severity")).isEqualTo("9.5");
+		assertThat((List<String>) jwt.get("tags")).startsWith("security");
+		// a code-quality rule is not a security rule: no severity score, no empty tag list
+		assertThat((Map<String, Object>) rules.get(1).get("properties")).doesNotContainKey("security-severity").doesNotContainKey("tags");
+		// results carry no security-severity (GitHub only reads it from the rule)
+		for (var result : (List<Map<String, Object>>) run(log).get("results")) {
+			assertThat((Map<String, Object>) result.get("properties")).doesNotContainKey("security-severity");
+		}
+	}
+
+	@Test
+	@SuppressWarnings("unchecked")
+	void aRuleIsNamedByItsIdNotByOneFindingsTitle() {
+		var log = SarifExporter.toSarif(List.of(quality("MissingOverride", "The method 'findById' is missing an @Override.", "d")), "u", "abc", "1.0");
+		var driver = (Map<String, Object>) ((Map<String, Object>) run(log).get("tool")).get("driver");
+		var rule = ((List<Map<String, Object>>) driver.get("rules")).get(0);
+		assertThat(rule.get("name")).isEqualTo("MissingOverride");
+		assertThat(((Map<String, Object>) rule.get("shortDescription")).get("text")).isEqualTo("MissingOverride");
+	}
+
+	@Test
+	@SuppressWarnings("unchecked")
+	void aMessageHasNoDoublePeriodAndLocationsAreRelativeUrisWithoutAPercentBase() {
+		var log = SarifExporter.toSarif(List.of(quality("R", "Missing an annotation.", "Annotating helps."), quality("R2", "No period", "Desc")),
+				"u", "abc", "1.0");
+		var results = (List<Map<String, Object>>) run(log).get("results");
+		assertThat(((Map<String, Object>) results.get(0).get("message")).get("text")).isEqualTo("Missing an annotation. Annotating helps.");
+		assertThat(((Map<String, Object>) results.get(1).get("message")).get("text")).isEqualTo("No period. Desc");
+		var physical = ((List<Map<String, Map<String, Object>>>) results.get(0).get("locations")).get(0).get("physicalLocation");
+		assertThat((Map<String, Object>) physical.get("artifactLocation")).containsOnlyKeys("uri");
+	}
+
 }

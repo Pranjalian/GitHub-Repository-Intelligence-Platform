@@ -1,5 +1,6 @@
 package com.repointelligence.report.application;
 
+import com.repointelligence.common.model.AnalysisCategory;
 import com.repointelligence.common.model.Severity;
 import com.repointelligence.report.api.FindingDTO;
 import com.repointelligence.report.api.FindingTagsDTO;
@@ -48,13 +49,23 @@ public final class SarifExporter {
 			String toolVersion) {
 		Map<String, Map<String, Object>> rules = new LinkedHashMap<>();
 		Map<String, Integer> ruleIndex = new LinkedHashMap<>();
+		Map<String, Severity> worst = new LinkedHashMap<>();
 		List<Object> results = new ArrayList<>();
 		for (FindingDTO f : findings) {
 			if (!rules.containsKey(f.ruleId())) {
 				ruleIndex.put(f.ruleId(), rules.size());
 				rules.put(f.ruleId(), rule(f));
 			}
+			worst.merge(f.ruleId(), f.severity(), (a, b) -> a.ordinal() <= b.ordinal() ? a : b);
 			results.add(result(f, ruleIndex.get(f.ruleId())));
+		}
+		// GitHub code scanning reads "security-severity" from the RULE, and only for security rules
+		for (FindingDTO f : findings) {
+			if (f.category() == AnalysisCategory.SECURITY) {
+				@SuppressWarnings("unchecked")
+				Map<String, Object> properties = (Map<String, Object>) rules.get(f.ruleId()).get("properties");
+				properties.put("security-severity", securitySeverity(worst.get(f.ruleId())));
+			}
 		}
 		Map<String, Object> driver = new LinkedHashMap<>();
 		driver.put("name", "Repository Intelligence Platform");
@@ -77,12 +88,20 @@ public final class SarifExporter {
 	private static Map<String, Object> rule(FindingDTO f) {
 		Map<String, Object> rule = new LinkedHashMap<>();
 		rule.put("id", f.ruleId());
-		rule.put("shortDescription", Map.of("text", f.title()));
+		rule.put("name", f.ruleId());
+		// the rule's own name: a finding's title is about one place in the code and would mislead on the rule
+		rule.put("shortDescription", Map.of("text", f.ruleId()));
 		if (f.suggestedNextStep() != null) {
 			rule.put("help", Map.of("text", f.suggestedNextStep()));
 		}
 		Map<String, Object> properties = new LinkedHashMap<>();
-		properties.put("tags", tags(f.tags()));
+		List<String> tags = new ArrayList<>(tags(f.tags()));
+		if (f.category() == AnalysisCategory.SECURITY) {
+			tags.add(0, "security");
+		}
+		if (!tags.isEmpty()) {
+			properties.put("tags", tags);
+		}
 		rule.put("properties", properties);
 		return rule;
 	}
@@ -105,12 +124,13 @@ public final class SarifExporter {
 		result.put("ruleId", f.ruleId());
 		result.put("ruleIndex", ruleIndex);
 		result.put("level", level(f.severity()));
-		String text = f.description() == null || f.description().isBlank() ? f.title()
-				: f.title() + ". " + f.description();
+		String title = f.title().strip();
+		String text = f.description() == null || f.description().isBlank() ? title
+				: title + (title.endsWith(".") ? " " : ". ") + f.description().strip();
 		result.put("message", Map.of("text", text));
 		if (f.filePath() != null) {
 			Map<String, Object> physical = new LinkedHashMap<>();
-			physical.put("artifactLocation", Map.of("uri", f.filePath(), "uriBaseId", "%SRCROOT%"));
+			physical.put("artifactLocation", Map.of("uri", f.filePath()));
 			if (f.startLine() != null) {
 				Map<String, Object> region = new LinkedHashMap<>();
 				region.put("startLine", f.startLine());
@@ -125,12 +145,13 @@ public final class SarifExporter {
 			result.put("partialFingerprints", Map.of("repointel/v1", f.fingerprint()));
 		}
 		Map<String, Object> properties = new LinkedHashMap<>();
-		properties.put("security-severity", securitySeverity(f.severity()));
 		properties.put("severity", f.severity().name());
 		properties.put("confidence", f.confidence().name());
 		properties.put("category", f.category().name());
 		properties.put("analyzer", f.analyzerId());
-		properties.put("tags", tags(f.tags()));
+		if (!tags(f.tags()).isEmpty()) {
+			properties.put("tags", tags(f.tags()));
+		}
 		result.put("properties", properties);
 		return result;
 	}
