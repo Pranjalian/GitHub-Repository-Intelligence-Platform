@@ -40,7 +40,8 @@ for (const theme of ['dark', 'light'] as const) {
     }
 
     await page.goto('/')
-    await expect(page.getByRole('heading', { name: 'Repositories' })).toBeVisible()
+    // the top bar repeats the page title, so look inside the page body only (a bare heading query matches both)
+    await expect(page.getByRole('main').getByRole('heading', { name: 'Repositories' })).toBeVisible()
     await expect(page.locator('html')).toHaveClass(theme === 'dark' ? /dark/ : /^((?!dark).)*$/)
     const row = page.getByRole('list', { name: 'Repositories' }).getByRole('link').first()
     await expect(row).toBeVisible()
