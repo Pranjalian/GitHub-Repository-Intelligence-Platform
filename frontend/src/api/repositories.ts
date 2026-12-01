@@ -79,14 +79,44 @@ const snapshotBase = (repositoryId: string, snapshotId: string) =>
 export const getFindings = (repositoryId: string, snapshotId: string, filters: FindingFilters) =>
   apiFetch<PageResponse<Finding>>(`${snapshotBase(repositoryId, snapshotId)}/findings${query({ ...filters })}`)
 
-/** Address of the SARIF download for the current filters; a plain link, so the browser saves the file. */
-export const findingsExportUrl = (repositoryId: string, snapshotId: string, filters: FindingFilters) => {
-  // the export is never paged
+/** The filters of a SARIF export (download or email); an export is never paged. */
+function exportFilters(filters: FindingFilters): FindingFilters {
   const rest: FindingFilters = { ...filters }
   delete rest.page
   delete rest.size
-  return `${snapshotBase(repositoryId, snapshotId)}/findings/export${query({ format: 'sarif', ...rest })}`
+  return rest
 }
+
+/** Address of the SARIF download for the current filters; a plain link, so the browser saves the file. */
+export const findingsExportUrl = (repositoryId: string, snapshotId: string, filters: FindingFilters) =>
+  `${snapshotBase(repositoryId, snapshotId)}/findings/export${query({ format: 'sarif', ...exportFilters(filters) })}`
+
+/** `GET /api/v1/features`: optional features the server has switched on. */
+export interface Features {
+  sarifEmail: { enabled: boolean; maxRecipients: number }
+}
+
+export const getFeatures = () => apiFetch<Features>('/api/v1/features')
+
+export interface SarifEmailResult {
+  recipients: string[]
+  findingCount: number
+  fileName: string
+  messageId: string | null
+}
+
+/** Emails the SARIF export (same filters as the download) as an attachment. Recipients must be approved by the server. */
+export const emailFindingsSarif = (
+  repositoryId: string,
+  snapshotId: string,
+  filters: FindingFilters,
+  request: { to: string[]; note?: string },
+) =>
+  apiFetch<SarifEmailResult>(`${snapshotBase(repositoryId, snapshotId)}/findings/export/email${query({ ...exportFilters(filters) })}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(request),
+  })
 
 export const getDependencies = (
   repositoryId: string,

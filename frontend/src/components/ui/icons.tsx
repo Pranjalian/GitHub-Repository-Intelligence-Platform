@@ -47,6 +47,7 @@ const P: Record<string, string> = {
   sort: 'M8 4v16 M4 8l4-4 4 4 M16 20V4 M12 16l4 4 4-4',
   group: 'M4 5h16 M4 12h16 M4 19h10',
   download: 'M12 4v12 M6 11l6 6 6-6 M5 20h14',
+  mail: 'M4 6h16v12H4z M4 7l8 6 8-6',
   refresh: 'M20 12a8 8 0 10-3 6.2 M20 5v5h-5',
   play: 'M7 5l12 7-12 7z',
   stop: 'M6 6h12v12H6z',

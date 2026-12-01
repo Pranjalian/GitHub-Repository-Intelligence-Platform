@@ -25,6 +25,7 @@
 		<maven-model.version>3.9.16</maven-model.version>
 		<pmd.version>7.29.0</pmd.version>
 		<json-schema-validator.version>3.0.8</json-schema-validator.version>
+		<mcp-sdk.version>2.2.0</mcp-sdk.version>
 	</properties>
 	<dependencies>
 		<dependency>
@@ -89,6 +90,12 @@
 			<groupId>com.networknt</groupId>
 			<artifactId>json-schema-validator</artifactId>
 			<version>${json-schema-validator.version}</version>
+		</dependency>
+		<!-- MCP client (SSE transport, Jackson 3 binding) used only to email a SARIF report through the Railway MCP server -->
+		<dependency>
+			<groupId>io.modelcontextprotocol.sdk</groupId>
+			<artifactId>mcp</artifactId>
+			<version>${mcp-sdk.version}</version>
 		</dependency>
 		<dependency>
 			<groupId>org.postgresql</groupId>
