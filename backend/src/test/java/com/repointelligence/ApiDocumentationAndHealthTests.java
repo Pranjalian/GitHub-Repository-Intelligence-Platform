@@ -48,9 +48,11 @@ class ApiDocumentationAndHealthTests {
 			.andExpect(jsonPath("$.info.title").value("GitHub Repository Intelligence Platform"))
 			.andExpect(jsonPath("$.info.version").value("0.0.1"))
 			.andExpect(jsonPath("$.info.description").isNotEmpty())
-			// only the endpoints the UI needs (26 before MVP 6, plus the six investigation paths), no placeholders for future phases
-			.andExpect(jsonPath("$.paths", aMapWithSize(35)))
+			// only the endpoints the UI needs (26 before MVP 6, plus the six investigation paths, the features flag and the SARIF email), no placeholders for future phases
+			.andExpect(jsonPath("$.paths", aMapWithSize(37)))
 			.andExpect(jsonPath("$.paths['/api/v1/repositories/analyze']").exists())
+			.andExpect(jsonPath("$.paths['/api/v1/features']").exists())
+			.andExpect(jsonPath("$.paths['/api/v1/repositories/{repositoryId}/snapshots/{snapshotId}/findings/export/email']").exists())
 			.andExpect(jsonPath("$.paths['/api/v1/repositories']").exists())
 			// MVP 7 (Step 7.3): dashboard KPI tiles
 			.andExpect(jsonPath("$.paths['/api/v1/repositories/stats']").exists())

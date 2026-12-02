@@ -18,6 +18,7 @@ import { Drawer } from '../ui/Flow'
 import Icon from '../ui/icons'
 import { Card, SkeletonRows, UnavailableState } from '../ui/Layout'
 import SeverityBadge from '../ui/SeverityBadge'
+import EmailSarifButton from './EmailSarifButton'
 import FindingDetailPanel from './FindingDetailPanel'
 
 const SEVERITIES: Severity[] = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFO']
@@ -264,6 +265,7 @@ export default function FindingsList({
             <Icon name="download" size={14} />
             Export SARIF
           </a>
+          <EmailSarifButton repositoryId={repositoryId} snapshotId={snapshotId} filters={{ category, severity, module, file, analyzer, q, owasp, sort }} />
           {filtered && (
             <Button variant="ghost" onClick={() => setParams(new URLSearchParams(Array.from(params).filter(([k]) => k === 'tab' || k === 'snapshot')), { replace: true })}>
               Reset filters

@@ -17,6 +17,8 @@ import {
   getCoverage,
   getDependencies,
   getFindings,
+  getFeatures,
+  emailFindingsSarif,
   getTests,
   deleteRepository,
   getAnalysisRun,
@@ -216,3 +218,12 @@ export function useSuggestImpactTargets(repositoryId: string, snapshotId: string
     mutationFn: (changeDescription: string) => suggestImpactTargets(repositoryId, snapshotId, changeDescription),
   })
 }
+
+/** Optional server features (read once; they only change with the server's configuration). */
+export const useFeatures = () => useQuery({ queryKey: ['features'], queryFn: getFeatures, staleTime: Infinity })
+
+/** Emails the SARIF export of a snapshot to approved recipients. */
+export const useEmailSarif = (repositoryId: string, snapshotId: string, filters: FindingFilters) =>
+  useMutation({
+    mutationFn: (request: { to: string[]; note?: string }) => emailFindingsSarif(repositoryId, snapshotId, filters, request),
+  })
