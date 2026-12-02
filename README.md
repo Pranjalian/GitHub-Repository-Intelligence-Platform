@@ -277,6 +277,26 @@ How it behaves:
 - **Rotating the password:** generate a new hash, change `AUTH_PASSWORD_HASH`, redeploy. All sessions end.
 - **Deployment:** [docs/deployment-plan.md](docs/deployment-plan.md) (Railway backend, Vercel frontend with a plain `/api` rewrite).
 
+## Sharing the hosted app
+
+To let other people use your Railway/Vercel deployment with their own credentials (never share your own password):
+
+1. **One-time setup (Railway, backend service):** add `REGISTRATION_INVITE_CODE`, a long random string (for example `openssl rand -base64 18`), and redeploy. Keep `AUTH_ENABLED=true`. Without the code, sign-up stays closed. Do not commit the code anywhere.
+2. **Send the person** the Vercel URL and the invite code, on a private channel.
+3. **They sign up:** open the URL, choose **Create an account** under the Sign in button (or go to `/signup`), pick a username and a password of at least 10 characters, and enter the invite code. They are signed in straight away and sign in the same way later.
+4. **What they get:** their own empty workspace. Each user sees only the repositories they analyzed, and the per-user limits (2 analyses at a time, 30 a day by default) protect your GitHub token and Gemini quota.
+
+Managing access:
+
+| Situation | What to do |
+|---|---|
+| The invite code leaked or you want to stop new sign-ups | Change `REGISTRATION_INVITE_CODE` (or blank it to close sign-up) and redeploy. Existing accounts keep working |
+| Someone forgot their password | There is no reset. Delete their row in `app_user` (Railway, Postgres service, Data tab or `psql`) and they sign up again; their repositories are removed with it |
+| Remove someone's access | Delete their row in `app_user`; their data goes with it |
+| Change your own (administrator) password | Generate a new hash, change `AUTH_PASSWORD_HASH`, redeploy |
+
+Details of the accounts, limits and abuse controls are in [Accounts and sign-up](#accounts-and-sign-up).
+
 ## Email a SARIF report (optional)
 
 **Email SARIF** on a findings list sends the same SARIF 2.1.0 file as **Export SARIF** (same filters) as an attachment, with a short plain-text summary and an optional note. The mail leaves from the Gmail account behind the MCP server: the backend calls that server's `gmail_send_email` tool over its SSE transport (`GET /sse`, authenticated with the `x-api-key` header). The button appears only when `GET /api/v1/features` reports the feature on; it is off by default.
