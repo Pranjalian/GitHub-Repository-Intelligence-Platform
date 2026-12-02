@@ -119,7 +119,7 @@ numReplicas = 1                   # must stay 1, see below
 | `GITHUB_TOKEN` | fine-grained token, public repositories read-only, no permissions | Raises the GitHub limit from 60 to 5,000/hour. **Required in practice**: unauthenticated cloud egress IPs are shared and hit the limit fast (Appendix C.1) |
 | `WORKSPACE_ROOT` | `/workspace` | Extracted snapshots |
 | `AUTH_ENABLED` | `true` | Turns the MVP 8 login on. The app refuses to start if it is true and the hash below is missing |
-| `AUTH_USERNAME` | your choice (not `admin`) | The single account |
+| `AUTH_USERNAME` | your choice (not `admin`) | The administrator account (created on startup; it also receives any repositories analyzed before sign-up existed) |
 | `AUTH_PASSWORD_HASH` | BCrypt hash, cost 12 (`htpasswd -nbBC 12 "" 'password' \| cut -d: -f2`) | Paste as is in Railway (the `$$` escaping is only for Compose files). Never store the plain password |
 | `AI_ENABLED` | `true` | You use Gemini. Set to `false` for a first smoke test without AI if you prefer |
 | `AI_DEFAULT_PROVIDER` | `gemini` | Same as the new default |
@@ -134,6 +134,8 @@ numReplicas = 1                   # must stay 1, see below
 | `JAVA_TOOL_OPTIONS` | `-XX:MaxRAMPercentage=75` (already the image default) | Leaves about 25% of memory for the Semgrep child process |
 | `RAILWAY_RUN_UID` | (leave unset) | Not needed: `backend/docker-entrypoint.sh` fixes the volume owner and drops to the non-root user (3.4). Setting it to `0` would keep the whole process as root |
 | `REPOSITORY_INGESTION_MAX_EXTRACTED_SIZE_MB` / `REPOSITORY_SUBMISSION_MAX_PENDING_JOBS` | `250` / `2` | For a 500 MB workspace volume (trial plan): at most 2 x 250 MB extracted at once |
+| `REGISTRATION_INVITE_CODE` | a long random string | Lets people with the code create their own account at `/signup`. Blank = sign-up closed. Share it only with people you want to let in; change it to stop new sign-ups |
+| `AUTH_MAX_ACTIVE_RUNS_PER_USER` / `AUTH_MAX_RUNS_PER_USER_PER_DAY` | optional (2 / 30) | Per-user limits that protect your GitHub token, AI quota and server |
 | `AUTH_THROTTLE_WINDOW` | optional, for example `PT10S` | Login lockout window (default `PT15M` after 5 failures). Shorter is more convenient and weaker; the password must then be long and random |
 | `SARIF_EMAIL_ENABLED` / `SARIF_EMAIL_MCP_URL` / `SARIF_EMAIL_API_KEY` | optional: `true` / `https://<mcp-service>.up.railway.app/sse` / the MCP server's `API_KEY` | Turns on **Email SARIF**. The MCP server must already accept attachments ([contract](mcp-email-attachment-contract.md)). The key is a Railway variable only. Use the MCP service's public URL, or its private `*.railway.internal` address with `SARIF_EMAIL_REQUIRE_HTTPS=false` if both services are in the same project (verify) |
 | `SARIF_EMAIL_ALLOWED_NAME_WORDS` / `SARIF_EMAIL_ALLOWED_ADDRESSES` | defaults `brahma,saksham,akansha` / empty | Who may receive a report: the part before the `@` contains a word, or the exact address is listed. Prefer exact addresses |

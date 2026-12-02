@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { getSession, login, logout, type SessionState } from '../api/auth'
+import { getSession, login, logout, register, type SessionState } from '../api/auth'
 import { readCsrfToken } from '../api/client'
 import { resetSessionExpiry } from '../lib/sessionExpiry'
 
@@ -27,6 +27,7 @@ export function useSession() {
     authRequired: query.data?.authRequired ?? false,
     authenticated: query.data?.authenticated ?? false,
     username: query.data?.username,
+    registrationOpen: query.data?.registrationOpen ?? false,
   }
 }
 
@@ -37,6 +38,20 @@ export function useLogin() {
       // The CSRF cookie is issued by the session endpoint; if it is missing (cleared cookies), get one first.
       if (!readCsrfToken()) await getSession()
       return login(username, password)
+    },
+    onSuccess: (state: SessionState) => {
+      resetSessionExpiry()
+      queryClient.setQueryData(SESSION_KEY, state)
+    },
+  })
+}
+
+export function useRegister() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ username, password, inviteCode }: { username: string; password: string; inviteCode: string }) => {
+      if (!readCsrfToken()) await getSession()
+      return register(username, password, inviteCode)
     },
     onSuccess: (state: SessionState) => {
       resetSessionExpiry()

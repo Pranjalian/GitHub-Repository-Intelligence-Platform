@@ -255,3 +255,15 @@ describe.each(['dark', 'light'])('LoginPage accessibility, %s theme', (theme) =>
     window.localStorage.clear()
   })
 })
+
+describe('LoginPage sign-up link', () => {
+  it('links to sign-up only when the server accepts new accounts', async () => {
+    server.use(
+      http.get('/api/v1/auth/session', () =>
+        HttpResponse.json({ authRequired: true, authenticated: false, registrationOpen: true }),
+      ),
+    )
+    renderLogin()
+    expect(await screen.findByRole('link', { name: 'Create an account' })).toHaveAttribute('href', '/signup')
+  })
+})

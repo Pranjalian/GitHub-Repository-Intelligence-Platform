@@ -10,6 +10,7 @@ const page = (load: () => Promise<{ default: React.ComponentType }>): Pick<Route
 export const routes: RouteObject[] = [
   // The sign-in page is outside the shell: no sidebar, no header navigation.
   { path: '/login', ...page(() => import('../pages/LoginPage')) },
+  { path: '/signup', ...page(() => import('../pages/SignupPage')) },
   {
     // Everything else sits behind the session guard (a no-op when the server requires no login).
     element: <RequireSession />,

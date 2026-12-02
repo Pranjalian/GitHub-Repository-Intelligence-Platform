@@ -22,7 +22,7 @@ import org.springframework.web.servlet.HandlerExceptionResolver;
  * <ul>
  * <li>{@code auth.enabled=false} (default): permit-all, no CSRF, no session, no added headers: the application
  * behaves exactly as before MVP 8.</li>
- * <li>{@code auth.enabled=true}: everything except the health check and the three auth endpoints needs a valid
+ * <li>{@code auth.enabled=true}: everything except the health check and the auth endpoints needs a valid
  * session; state-changing requests also need the CSRF header; failures are 401/403 problem bodies.</li>
  * </ul>
  * CSRF uses the cookie-to-header pattern: the readable {@code XSRF-TOKEN} cookie is copied by the SPA into the
@@ -66,7 +66,7 @@ class SecurityConfig {
 			.authorizeHttpRequests(requests -> requests
 				.requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**")
 				.permitAll()
-				.requestMatchers("/api/v1/auth/session", "/api/v1/auth/login", "/api/v1/auth/logout", "/error")
+				.requestMatchers("/api/v1/auth/session", "/api/v1/auth/login", "/api/v1/auth/logout", "/api/v1/auth/register", "/error")
 				.permitAll()
 				// Everything else, including /api/**, other actuator endpoints, Swagger and unknown paths: a session.
 				.anyRequest()
@@ -89,13 +89,21 @@ class SecurityConfig {
 	}
 
 	@Bean
-	AuthenticationManager authenticationManager(AuthProperties properties) {
-		ProviderManager manager = new ProviderManager(new OperatorAuthenticationProvider(properties));
+	AuthenticationManager authenticationManager(AppUserRepository users) {
+		ProviderManager manager = new ProviderManager(new DatabaseAuthenticationProvider(users));
 		manager.setEraseCredentialsAfterAuthentication(true);
 		return manager;
 	}
 
+	/** Counts failed sign-up attempts (a wrong invite code) per client address, with the login throttle's rules. */
 	@Bean
+	@Qualifier("registrationThrottle")
+	LoginThrottle registrationThrottle(AuthProperties properties, Clock clock) {
+		return new LoginThrottle(properties.throttle(), clock);
+	}
+
+	@Bean
+	@Qualifier("loginThrottle")
 	LoginThrottle loginThrottle(AuthProperties properties, Clock clock) {
 		return new LoginThrottle(properties.throttle(), clock);
 	}

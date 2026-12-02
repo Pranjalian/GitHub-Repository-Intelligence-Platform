@@ -60,6 +60,7 @@ class AuthIntegrationTests {
 	MutableClock clock;
 
 	@Autowired
+	@org.springframework.beans.factory.annotation.Qualifier("loginThrottle")
 	LoginThrottle throttle;
 
 	AuthTestClient client;

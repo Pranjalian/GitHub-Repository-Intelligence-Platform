@@ -6,7 +6,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
- * {@code auth.*}: the single operator account and the login rules (MVP 8). With {@code enabled=false}
+ * {@code auth.*}: the bootstrap admin account and the login rules (MVP 8). With {@code enabled=false}
  * (the default) the application is open and none of the other values is used; with {@code enabled=true}
  * the backend rejects every {@code /api/**} call that has no valid session, and refuses to start unless the
  * account is configured (see {@link AuthStartupValidator}).
@@ -23,7 +23,38 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  */
 @ConfigurationProperties("auth")
 public record AuthProperties(@DefaultValue("false") boolean enabled, @DefaultValue("") String username,
-		@DefaultValue("") String passwordHash, @DefaultValue Session session, @DefaultValue Throttle throttle) {
+		@DefaultValue("") String passwordHash, @DefaultValue Session session, @DefaultValue Throttle throttle,
+		@DefaultValue Registration registration, @DefaultValue Limits limits) {
+
+	/**
+	 * Sign-up. Closed unless an invite code is set, so strangers cannot spend the GitHub token and AI quota.
+	 *
+	 * @param inviteCode the code a new user must present ({@code REGISTRATION_INVITE_CODE}); blank = sign-up closed
+	 * @param minPasswordLength shortest accepted password
+	 */
+	public record Registration(@DefaultValue("") String inviteCode, @Min(8) @DefaultValue("10") int minPasswordLength) {
+
+		public boolean open() {
+			return !inviteCode.isBlank();
+		}
+
+		@Override
+		public String toString() {
+			return "Registration[inviteCode=" + (inviteCode.isBlank() ? "<unset>" : "<set>") + ", minPasswordLength="
+					+ minPasswordLength + "]";
+		}
+
+	}
+
+	/**
+	 * Per-user usage limits (they protect the shared GitHub token, AI quota and server resources).
+	 *
+	 * @param maxActiveRunsPerUser queued or running analyses one user may have at a time
+	 * @param maxRunsPerUserPerDay new analysis runs one user may start in 24 hours
+	 */
+	public record Limits(@Min(1) @DefaultValue("2") int maxActiveRunsPerUser,
+			@Min(1) @DefaultValue("30") int maxRunsPerUserPerDay) {
+	}
 
 	/**
 	 * @param idleTimeout the session ends after this long without a request
@@ -45,7 +76,8 @@ public record AuthProperties(@DefaultValue("false") boolean enabled, @DefaultVal
 	public String toString() {
 		return "AuthProperties[enabled=" + enabled + ", username=" + (username.isBlank() ? "<unset>" : "<set>")
 				+ ", passwordHash=" + (passwordHash.isBlank() ? "<unset>" : "<set>") + ", session=" + session
-				+ ", throttle=" + throttle + "]";
+				+ ", throttle=" + throttle + ", registration=" + registration
+				+ ", limits=" + limits + "]";
 	}
 
 }

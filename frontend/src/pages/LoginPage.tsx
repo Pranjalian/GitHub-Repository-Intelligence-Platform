@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
-import { Navigate, useSearchParams } from 'react-router'
+import { Link, Navigate, useSearchParams } from 'react-router'
 import { ApiError } from '../api/client'
 import ThemeToggle from '../components/layout/ThemeToggle'
 import { Button, Icon, Notice } from '../components/ui'
@@ -189,6 +189,15 @@ export default function LoginPage() {
             <Button type="submit" variant="primary" busy={busy} disabled={locked} className="h-9 w-full">
               {busy ? 'Signing in…' : 'Sign in'}
             </Button>
+
+            {session.registrationOpen && (
+              <p className="text-center text-body-md text-fg-2">
+                New here?{' '}
+                <Link to="/signup" className="text-primary-text underline">
+                  Create an account
+                </Link>
+              </p>
+            )}
           </form>
         </div>
       </main>
