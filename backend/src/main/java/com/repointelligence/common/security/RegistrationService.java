@@ -1,5 +1,6 @@
 package com.repointelligence.common.security;
 
+import com.repointelligence.common.user.AppUserPrincipal;
 import com.repointelligence.common.exception.BadRequestException;
 import com.repointelligence.common.exception.ConflictException;
 import com.repointelligence.common.exception.ResourceNotFoundException;

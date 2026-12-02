@@ -8,8 +8,8 @@ import com.repointelligence.common.exception.AnalysisLimitException;
 import com.repointelligence.common.exception.ResourceNotFoundException;
 import com.repointelligence.common.exception.TooManyJobsException;
 import com.repointelligence.common.model.RunStatus;
-import com.repointelligence.common.security.AuthProperties;
-import com.repointelligence.common.security.CurrentUser;
+import com.repointelligence.common.user.UserLimits;
+import com.repointelligence.common.user.CurrentUser;
 import com.repointelligence.common.validation.GitHubRepositoryRef;
 import com.repointelligence.common.validation.GitHubUrlParser;
 import com.repointelligence.repository.api.AnalyzeRepositoryResponse;
@@ -72,16 +72,16 @@ public class RepositorySubmissionService {
 
 	private final CurrentUser currentUser;
 
-	private final AuthProperties authProperties;
+	private final UserLimits userLimits;
 
 	public RepositorySubmissionService(GitHubUrlParser urlParser, GitHubClient github,
 			SubmissionRateLimiter rateLimiter, SubmissionProperties submissionProperties,
 			IngestionProperties ingestionProperties, AnalyzerSetHashProvider analyzerSetHash,
 			TrackedRepositoryRepository repositories, RepositorySnapshotRepository snapshots,
 			AnalysisRunRepository runs, ApplicationEventPublisher events, PlatformTransactionManager txManager,
-			CurrentUser currentUser, AuthProperties authProperties) {
+			CurrentUser currentUser, UserLimits userLimits) {
 		this.currentUser = currentUser;
-		this.authProperties = authProperties;
+		this.userLimits = userLimits;
 		this.urlParser = urlParser;
 		this.github = github;
 		this.rateLimiter = rateLimiter;
@@ -171,7 +171,7 @@ public class RepositorySubmissionService {
 			throw new TooManyJobsException("The analysis queue is full. Try again later.");
 		}
 		if (userId != null) {
-			AuthProperties.Limits limits = authProperties.limits();
+			UserLimits limits = userLimits;
 			if (runs.countByOwnerAndStatusIn(userId, IN_FLIGHT) >= limits.maxActiveRunsPerUser()) {
 				throw new TooManyJobsException("You already have " + limits.maxActiveRunsPerUser()
 						+ " analyses running. Wait for one to finish.");

@@ -1,5 +1,6 @@
 package com.repointelligence.common.security;
 
+import com.repointelligence.common.user.AppUserPrincipal;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import org.springframework.security.authentication.AuthenticationProvider;

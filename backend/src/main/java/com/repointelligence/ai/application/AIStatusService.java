@@ -14,7 +14,7 @@ import com.repointelligence.ai.provider.ProviderCatalog;
 import com.repointelligence.ai.provider.ProviderHealth;
 import com.repointelligence.ai.provider.RoutingContext;
 import com.repointelligence.ai.provider.RoutingDecision;
-import com.repointelligence.common.security.CurrentUser;
+import com.repointelligence.common.user.CurrentUser;
 import com.repointelligence.repository.api.PageResponse;
 import com.repointelligence.repository.domain.TrackedRepository;
 import jakarta.persistence.criteria.Predicate;

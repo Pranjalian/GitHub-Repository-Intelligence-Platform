@@ -79,8 +79,7 @@ class AuthStartupValidatorTests {
 			String hash = prefix + "a".repeat(53);
 			assertThatCode(() -> new AuthStartupValidator(
 					new AuthProperties(true, "operator", hash, new AuthProperties.Session(Duration.ofHours(2), Duration.ofHours(12)),
-							new AuthProperties.Throttle(5, Duration.ofMinutes(15), 1000), new AuthProperties.Registration("", 10),
-							new AuthProperties.Limits(2, 30)))
+							new AuthProperties.Throttle(5, Duration.ofMinutes(15), 1000), new AuthProperties.Registration("", 10)))
 				.validate()).doesNotThrowAnyException();
 		}
 	}
@@ -89,8 +88,7 @@ class AuthStartupValidatorTests {
 	void propertiesNeverPrintTheirSecrets() {
 		AuthProperties properties = new AuthProperties(true, "operator", VALID_HASH,
 				new AuthProperties.Session(Duration.ofHours(2), Duration.ofHours(12)),
-				new AuthProperties.Throttle(5, Duration.ofMinutes(15), 1000), new AuthProperties.Registration("", 10),
-							new AuthProperties.Limits(2, 30));
+				new AuthProperties.Throttle(5, Duration.ofMinutes(15), 1000), new AuthProperties.Registration("", 10));
 
 		assertThat(properties.toString()).doesNotContain(VALID_HASH).doesNotContain("operator").contains("passwordHash=<set>");
 	}

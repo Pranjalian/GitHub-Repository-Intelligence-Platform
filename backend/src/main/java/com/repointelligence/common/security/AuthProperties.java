@@ -24,7 +24,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 @ConfigurationProperties("auth")
 public record AuthProperties(@DefaultValue("false") boolean enabled, @DefaultValue("") String username,
 		@DefaultValue("") String passwordHash, @DefaultValue Session session, @DefaultValue Throttle throttle,
-		@DefaultValue Registration registration, @DefaultValue Limits limits) {
+		@DefaultValue Registration registration) {
 
 	/**
 	 * Sign-up. Closed unless an invite code is set, so strangers cannot spend the GitHub token and AI quota.
@@ -47,16 +47,6 @@ public record AuthProperties(@DefaultValue("false") boolean enabled, @DefaultVal
 	}
 
 	/**
-	 * Per-user usage limits (they protect the shared GitHub token, AI quota and server resources).
-	 *
-	 * @param maxActiveRunsPerUser queued or running analyses one user may have at a time
-	 * @param maxRunsPerUserPerDay new analysis runs one user may start in 24 hours
-	 */
-	public record Limits(@Min(1) @DefaultValue("2") int maxActiveRunsPerUser,
-			@Min(1) @DefaultValue("30") int maxRunsPerUserPerDay) {
-	}
-
-	/**
 	 * @param idleTimeout the session ends after this long without a request
 	 * @param absoluteTimeout the session ends this long after login, however active it is
 	 */
@@ -76,8 +66,7 @@ public record AuthProperties(@DefaultValue("false") boolean enabled, @DefaultVal
 	public String toString() {
 		return "AuthProperties[enabled=" + enabled + ", username=" + (username.isBlank() ? "<unset>" : "<set>")
 				+ ", passwordHash=" + (passwordHash.isBlank() ? "<unset>" : "<set>") + ", session=" + session
-				+ ", throttle=" + throttle + ", registration=" + registration
-				+ ", limits=" + limits + "]";
+				+ ", throttle=" + throttle + ", registration=" + registration + "]";
 	}
 
 }

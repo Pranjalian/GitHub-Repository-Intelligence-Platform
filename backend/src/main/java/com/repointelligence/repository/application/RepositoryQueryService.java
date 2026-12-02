@@ -4,7 +4,7 @@ import com.repointelligence.analysis.domain.AnalysisRun;
 import com.repointelligence.analysis.infrastructure.persistence.AnalysisRunRepository;
 import com.repointelligence.common.model.RunStatus;
 import com.repointelligence.common.exception.ResourceNotFoundException;
-import com.repointelligence.common.security.CurrentUser;
+import com.repointelligence.common.user.CurrentUser;
 import com.repointelligence.repository.api.PageResponse;
 import com.repointelligence.repository.api.RepositoryDTO;
 import com.repointelligence.repository.api.RepositoryMapper;

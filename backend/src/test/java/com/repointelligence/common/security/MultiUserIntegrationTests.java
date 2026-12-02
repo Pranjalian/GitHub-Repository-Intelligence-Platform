@@ -159,7 +159,7 @@ class MultiUserIntegrationTests {
 		AuthProperties closed = new AuthProperties(true, "operator", "$2a$12$" + "a".repeat(53),
 				new AuthProperties.Session(java.time.Duration.ofHours(2), java.time.Duration.ofHours(12)),
 				new AuthProperties.Throttle(5, java.time.Duration.ofMinutes(15), 1000),
-				new AuthProperties.Registration("", 10), new AuthProperties.Limits(2, 30));
+				new AuthProperties.Registration("", 10));
 
 		assertThat(new RegistrationService(closed, null).open()).isFalse();
 		assertThat(new RegistrationService(closed, null).inviteCodeMatches("")).isFalse();

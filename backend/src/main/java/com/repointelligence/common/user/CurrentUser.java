@@ -1,4 +1,4 @@
-package com.repointelligence.common.security;
+package com.repointelligence.common.user;
 
 import java.util.Optional;
 import java.util.UUID;

@@ -1,5 +1,6 @@
 package com.repointelligence.common.security;
 
+import com.repointelligence.common.user.CurrentUser;
 import com.repointelligence.common.exception.ResourceNotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
