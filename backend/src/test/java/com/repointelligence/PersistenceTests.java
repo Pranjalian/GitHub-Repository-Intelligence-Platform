@@ -384,11 +384,11 @@ class PersistenceTests {
 		TrackedRepository repo = newRepository("Spring-Projects", "Spring-Petclinic");
 		flushAndClear();
 
-		assertThat(repositories.findByHostAndOwnerIgnoreCaseAndNameIgnoreCase("github.com", "spring-projects",
+		assertThat(repositories.findByHostAndOwnerIgnoreCaseAndNameIgnoreCaseAndOwnerUserIdIsNull("github.com", "spring-projects",
 				"spring-petclinic"))
 			.map(TrackedRepository::getId)
 			.contains(repo.getId());
-		assertThat(repositories.findByHostAndOwnerIgnoreCaseAndNameIgnoreCase("github.com", "other", "repo")).isEmpty();
+		assertThat(repositories.findByHostAndOwnerIgnoreCaseAndNameIgnoreCaseAndOwnerUserIdIsNull("github.com", "other", "repo")).isEmpty();
 	}
 
 	@Test

@@ -66,6 +66,14 @@ auth:
     # Failures per client address and per username before that key is locked for the window (429 + Retry-After).
     max-failures: 5
     window: PT15M
+  registration:
+    # Sign-up is closed unless this is set. Share it only with the people you want to let in.
+    invite-code: ${REGISTRATION_INVITE_CODE:}
+    min-password-length: 10
+  limits:
+    # Per user, so one account cannot use up the shared GitHub token, AI quota and server.
+    max-active-runs-per-user: ${AUTH_MAX_ACTIVE_RUNS_PER_USER:2}
+    max-runs-per-user-per-day: ${AUTH_MAX_RUNS_PER_USER_PER_DAY:30}
 
 analysis:
   jobs:

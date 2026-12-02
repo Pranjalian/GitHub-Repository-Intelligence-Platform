@@ -14,7 +14,9 @@ import com.repointelligence.ai.provider.ProviderCatalog;
 import com.repointelligence.ai.provider.ProviderHealth;
 import com.repointelligence.ai.provider.RoutingContext;
 import com.repointelligence.ai.provider.RoutingDecision;
+import com.repointelligence.common.user.CurrentUser;
 import com.repointelligence.repository.api.PageResponse;
+import com.repointelligence.repository.domain.TrackedRepository;
 import jakarta.persistence.criteria.Predicate;
 import java.time.Clock;
 import java.util.ArrayList;
@@ -39,7 +41,11 @@ public class AIStatusService {
 
 	private final Clock clock;
 
-	public AIStatusService(AIProperties properties, AIProviderRouter router, AIUsageRecordRepository usage, Clock clock) {
+	private final CurrentUser currentUser;
+
+	public AIStatusService(AIProperties properties, AIProviderRouter router, AIUsageRecordRepository usage, Clock clock,
+			CurrentUser currentUser) {
+		this.currentUser = currentUser;
 		this.properties = properties;
 		this.router = router;
 		this.usage = usage;
@@ -88,6 +94,13 @@ public class AIStatusService {
 			UUID snapshotId, Boolean cacheHit, int page, int size) {
 		Specification<AIUsageRecord> spec = (root, query, cb) -> {
 			List<Predicate> predicates = new ArrayList<>();
+			// A signed-in user sees only the usage of their own repositories.
+			currentUser.id().ifPresent(userId -> {
+				var owned = query.subquery(UUID.class);
+				var repo = owned.from(TrackedRepository.class);
+				owned.select(repo.get("id")).where(cb.equal(repo.get("ownerUserId"), userId));
+				predicates.add(root.get("repositoryId").in(owned));
+			});
 			if (provider != null && !provider.isBlank()) {
 				predicates.add(cb.equal(root.get("provider"), provider));
 			}

@@ -40,6 +40,10 @@ public class TrackedRepository {
 	@Column(name = "github_repo_id")
 	private Long githubRepoId;
 
+	/** The user who analyzed it; null in the open, single-user mode (login switched off). */
+	@Column(name = "owner_user_id")
+	private UUID ownerUserId;
+
 	@CreationTimestamp
 	@Column(name = "created_at", nullable = false, updatable = false)
 	private Instant createdAt;
@@ -59,6 +63,14 @@ public class TrackedRepository {
 
 	public UUID getId() {
 		return id;
+	}
+
+	public UUID getOwnerUserId() {
+		return ownerUserId;
+	}
+
+	public void setOwnerUserId(UUID ownerUserId) {
+		this.ownerUserId = ownerUserId;
 	}
 
 	public String getHost() {

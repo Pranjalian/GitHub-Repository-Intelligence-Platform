@@ -8,6 +8,8 @@ import com.repointelligence.common.exception.AnalysisLimitException;
 import com.repointelligence.common.exception.ResourceNotFoundException;
 import com.repointelligence.common.exception.TooManyJobsException;
 import com.repointelligence.common.model.RunStatus;
+import com.repointelligence.common.user.UserLimits;
+import com.repointelligence.common.user.CurrentUser;
 import com.repointelligence.common.validation.GitHubRepositoryRef;
 import com.repointelligence.common.validation.GitHubUrlParser;
 import com.repointelligence.repository.api.AnalyzeRepositoryResponse;
@@ -23,6 +25,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
@@ -67,11 +70,18 @@ public class RepositorySubmissionService {
 
 	private final TransactionTemplate transaction;
 
+	private final CurrentUser currentUser;
+
+	private final UserLimits userLimits;
+
 	public RepositorySubmissionService(GitHubUrlParser urlParser, GitHubClient github,
 			SubmissionRateLimiter rateLimiter, SubmissionProperties submissionProperties,
 			IngestionProperties ingestionProperties, AnalyzerSetHashProvider analyzerSetHash,
 			TrackedRepositoryRepository repositories, RepositorySnapshotRepository snapshots,
-			AnalysisRunRepository runs, ApplicationEventPublisher events, PlatformTransactionManager txManager) {
+			AnalysisRunRepository runs, ApplicationEventPublisher events, PlatformTransactionManager txManager,
+			CurrentUser currentUser, UserLimits userLimits) {
+		this.currentUser = currentUser;
+		this.userLimits = userLimits;
 		this.urlParser = urlParser;
 		this.github = github;
 		this.rateLimiter = rateLimiter;
@@ -87,6 +97,7 @@ public class RepositorySubmissionService {
 
 	public AnalyzeRepositoryResponse submit(String url, boolean forceRescan) {
 		rateLimiter.acquireOrThrow();
+		UUID userId = currentUser.id().orElse(null);
 		GitHubRepositoryRef ref = urlParser.parse(url);
 
 		GitHubRepositoryInfo info = github.getRepository(ref.owner(), ref.name());
@@ -97,7 +108,7 @@ public class RepositorySubmissionService {
 		}
 		String sha = github.resolveCommitSha(ref.owner(), ref.name(), branch);
 
-		return persistWithRetry(info, sha, branch, forceRescan, warnings);
+		return persistWithRetry(userId, info, sha, branch, forceRescan, warnings);
 	}
 
 	/** Public repositories only; archived repositories are analyzed with a warning. */
@@ -123,20 +134,20 @@ public class RepositorySubmissionService {
 	}
 
 	/** Two concurrent submissions can race on the unique repository/snapshot rows: retry once. */
-	private AnalyzeRepositoryResponse persistWithRetry(GitHubRepositoryInfo info, String sha, String branch,
+	private AnalyzeRepositoryResponse persistWithRetry(UUID userId, GitHubRepositoryInfo info, String sha, String branch,
 			boolean force, List<String> warnings) {
 		try {
-			return transaction.execute(status -> persist(info, sha, branch, force, warnings));
+			return transaction.execute(status -> persist(userId, info, sha, branch, force, warnings));
 		}
 		catch (DataIntegrityViolationException ex) {
 			log.debug("Concurrent submission detected; retrying once");
-			return transaction.execute(status -> persist(info, sha, branch, force, warnings));
+			return transaction.execute(status -> persist(userId, info, sha, branch, force, warnings));
 		}
 	}
 
-	private AnalyzeRepositoryResponse persist(GitHubRepositoryInfo info, String sha, String branch, boolean force,
+	private AnalyzeRepositoryResponse persist(UUID userId, GitHubRepositoryInfo info, String sha, String branch, boolean force,
 			List<String> warnings) {
-		TrackedRepository repository = upsertRepository(info);
+		TrackedRepository repository = upsertRepository(userId, info);
 		RepositorySnapshot snapshot = snapshots.findByRepositoryIdAndCommitSha(repository.getId(), sha)
 			.orElseGet(() -> createSnapshot(repository, sha, branch));
 
@@ -159,6 +170,18 @@ public class RepositorySubmissionService {
 		if (runs.countByStatusIn(IN_FLIGHT) >= submissionProperties.maxPendingJobs()) {
 			throw new TooManyJobsException("The analysis queue is full. Try again later.");
 		}
+		if (userId != null) {
+			UserLimits limits = userLimits;
+			if (runs.countByOwnerAndStatusIn(userId, IN_FLIGHT) >= limits.maxActiveRunsPerUser()) {
+				throw new TooManyJobsException("You already have " + limits.maxActiveRunsPerUser()
+						+ " analyses running. Wait for one to finish.");
+			}
+			if (runs.countByOwnerRequestedSince(userId,
+					java.time.Instant.now().minus(java.time.Duration.ofDays(1))) >= limits.maxRunsPerUserPerDay()) {
+				throw new TooManyJobsException("Daily analysis limit reached (" + limits.maxRunsPerUserPerDay()
+						+ " per 24 hours). Try again later.");
+			}
+		}
 		AnalysisRun run = new AnalysisRun(snapshot, RunStatus.QUEUED);
 		run.setForceRescan(force);
 		run.setAnalyzerSetHash(currentHash);
@@ -168,11 +191,18 @@ public class RepositorySubmissionService {
 		return response(repository, snapshot, run, false, warnings);
 	}
 
-	private TrackedRepository upsertRepository(GitHubRepositoryInfo info) {
-		TrackedRepository repository = repositories
-			.findByHostAndOwnerIgnoreCaseAndNameIgnoreCase("github.com", info.owner(), info.name())
-			.orElseGet(() -> new TrackedRepository(info.owner(), info.name(),
-					"https://github.com/" + info.owner() + "/" + info.name()));
+	private TrackedRepository upsertRepository(UUID userId, GitHubRepositoryInfo info) {
+		Optional<TrackedRepository> existing = userId == null
+				? repositories.findByHostAndOwnerIgnoreCaseAndNameIgnoreCaseAndOwnerUserIdIsNull("github.com",
+						info.owner(), info.name())
+				: repositories.findByHostAndOwnerIgnoreCaseAndNameIgnoreCaseAndOwnerUserId("github.com", info.owner(),
+						info.name(), userId);
+		TrackedRepository repository = existing.orElseGet(() -> {
+			TrackedRepository created = new TrackedRepository(info.owner(), info.name(),
+					"https://github.com/" + info.owner() + "/" + info.name());
+			created.setOwnerUserId(userId);
+			return created;
+		});
 		// Adopt GitHub's canonical casing and current metadata.
 		repository.setOwner(info.owner());
 		repository.setName(info.name());

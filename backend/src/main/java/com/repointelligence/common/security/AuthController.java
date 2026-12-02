@@ -1,6 +1,7 @@
 package com.repointelligence.common.security;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.repointelligence.common.exception.AccessForbiddenException;
 import com.repointelligence.common.exception.InvalidCredentialsException;
 import com.repointelligence.common.exception.ResourceNotFoundException;
 import io.swagger.v3.oas.annotations.Operation;
@@ -38,7 +39,7 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @RestController
 @RequestMapping("/api/v1/auth")
-@Tag(name = "Authentication", description = "Single-user login (MVP 8). Open even when authentication is required.")
+@Tag(name = "Authentication", description = "Login and invite-only sign-up. Open even when authentication is required.")
 public class AuthController {
 
 	private final AuthProperties properties;
@@ -51,14 +52,22 @@ public class AuthController {
 
 	private final LoginThrottle throttle;
 
+	private final LoginThrottle registrationThrottle;
+
+	private final RegistrationService registration;
+
 	public AuthController(AuthProperties properties, AuthenticationManager authenticationManager,
 			SecurityContextRepository securityContextRepository, CsrfTokenRepository csrfTokenRepository,
-			LoginThrottle throttle) {
+			@org.springframework.beans.factory.annotation.Qualifier("loginThrottle") LoginThrottle throttle,
+			@org.springframework.beans.factory.annotation.Qualifier("registrationThrottle") LoginThrottle registrationThrottle,
+			RegistrationService registration) {
 		this.properties = properties;
 		this.authenticationManager = authenticationManager;
 		this.securityContextRepository = securityContextRepository;
 		this.csrfTokenRepository = csrfTokenRepository;
 		this.throttle = throttle;
+		this.registrationThrottle = registrationThrottle;
+		this.registration = registration;
 	}
 
 	/** The current state of the caller's session. Always 200, so the SPA can decide what to show. */
@@ -67,15 +76,15 @@ public class AuthController {
 			description = "Always 200, never 401. Sets the XSRF-TOKEN cookie when a login is required.")
 	public ResponseEntity<SessionDTO> session(CsrfToken csrfToken) {
 		if (!properties.enabled()) {
-			return noStore(new SessionDTO(false, false, null));
+			return noStore(new SessionDTO(false, false, null, false));
 		}
 		csrfToken.getToken(); // reading the deferred token writes the XSRF-TOKEN cookie
 		Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
 		if (authentication == null || authentication instanceof AnonymousAuthenticationToken
 				|| !authentication.isAuthenticated()) {
-			return noStore(new SessionDTO(true, false, null));
+			return noStore(new SessionDTO(true, false, null, registration.open()));
 		}
-		return noStore(new SessionDTO(true, true, authentication.getName()));
+		return noStore(new SessionDTO(true, true, authentication.getName(), false));
 	}
 
 	@PostMapping("/login")
@@ -102,7 +111,34 @@ public class AuthController {
 			throw new InvalidCredentialsException();
 		}
 		throttle.recordSuccess(client, request.username());
+		return startSession(authenticated, http, response);
+	}
 
+	@PostMapping("/register")
+	@Operation(summary = "Create an account and sign in",
+			description = "Needs the invite code the operator shares (REGISTRATION_INVITE_CODE) and the X-XSRF-TOKEN header. "
+					+ "404 when sign-up is closed, 403 for a wrong invite code, 400/409 for an unacceptable or taken username, "
+					+ "429 with Retry-After after repeated wrong codes.")
+	@ApiResponse(responseCode = "404", description = "Sign-up is closed on this server")
+	@ApiResponse(responseCode = "403", description = "Wrong invite code")
+	@ApiResponse(responseCode = "429", description = "Too many wrong invite codes; see Retry-After")
+	public ResponseEntity<SessionDTO> register(@Valid @RequestBody RegisterRequest request, HttpServletRequest http,
+			HttpServletResponse response) {
+		if (!registration.open()) {
+			throw new ResourceNotFoundException("Sign-up is not available on this server.");
+		}
+		String client = http.getRemoteAddr();
+		registrationThrottle.checkAllowed(client, client);
+		if (!registration.inviteCodeMatches(request.inviteCode())) {
+			registrationThrottle.recordFailure(client, client);
+			throw new AccessForbiddenException("The invite code is not valid.");
+		}
+		Authentication created = registration.register(request.username(), request.password());
+		return startSession(created, http, response);
+	}
+
+	private ResponseEntity<SessionDTO> startSession(Authentication authenticated, HttpServletRequest http,
+			HttpServletResponse response) {
 		// Session fixation: never reuse a session id that existed before the login.
 		HttpSession previous = http.getSession(false);
 		if (previous != null) {
@@ -115,7 +151,7 @@ public class AuthController {
 		SecurityContextHolder.getContextHolderStrategy().setContext(context);
 		securityContextRepository.saveContext(context, http, response);
 
-		return noStore(new SessionDTO(true, true, authenticated.getName()));
+		return noStore(new SessionDTO(true, true, authenticated.getName(), false));
 	}
 
 	@PostMapping("/logout")
@@ -145,7 +181,17 @@ public class AuthController {
 
 	/** Body of {@code GET /session} and {@code POST /login}. {@code username} is only present when signed in. */
 	@JsonInclude(JsonInclude.Include.NON_NULL)
-	public record SessionDTO(boolean authRequired, boolean authenticated, String username) {
+	public record SessionDTO(boolean authRequired, boolean authenticated, String username, boolean registrationOpen) {
+	}
+
+	public record RegisterRequest(@NotBlank @Size(max = 64) String username, @NotBlank @Size(max = 1024) String password,
+			@NotBlank @Size(max = 256) String inviteCode) {
+
+		@Override
+		public String toString() {
+			return "RegisterRequest[username=" + username + ", password=<hidden>, inviteCode=<hidden>]";
+		}
+
 	}
 
 	public record LoginRequest(@NotBlank @Size(max = 256) String username, @NotBlank @Size(max = 1024) String password) {

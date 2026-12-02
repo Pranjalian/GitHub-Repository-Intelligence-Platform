@@ -4,6 +4,7 @@ import com.repointelligence.analysis.domain.AnalysisRun;
 import com.repointelligence.analysis.infrastructure.persistence.AnalysisRunRepository;
 import com.repointelligence.common.model.RunStatus;
 import com.repointelligence.common.exception.ResourceNotFoundException;
+import com.repointelligence.common.user.CurrentUser;
 import com.repointelligence.repository.api.PageResponse;
 import com.repointelligence.repository.api.RepositoryDTO;
 import com.repointelligence.repository.api.RepositoryMapper;
@@ -18,7 +19,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,8 +41,12 @@ public class RepositoryQueryService {
 
 	private final RepositorySummaryService summaries;
 
+	private final CurrentUser currentUser;
+
 	public RepositoryQueryService(TrackedRepositoryRepository repositories, RepositorySnapshotRepository snapshots,
-			AnalysisRunRepository runs, RepositoryMapper mapper, RepositorySummaryService summaries) {
+			AnalysisRunRepository runs, RepositoryMapper mapper, RepositorySummaryService summaries,
+			CurrentUser currentUser) {
+		this.currentUser = currentUser;
 		this.repositories = repositories;
 		this.snapshots = snapshots;
 		this.runs = runs;
@@ -49,7 +56,7 @@ public class RepositoryQueryService {
 
 	/** One page of repositories; latest snapshots, runs and summaries are fetched in batches, not per row. */
 	public PageResponse<RepositoryDTO> list(int page, int size) {
-		var result = repositories.findAll(PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "updatedAt")));
+		var result = visible(PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "updatedAt")));
 		List<UUID> ids = result.getContent().stream().map(TrackedRepository::getId).toList();
 		Map<UUID, RepositorySnapshot> latestSnapshots = new HashMap<>();
 		if (!ids.isEmpty()) {
@@ -75,13 +82,14 @@ public class RepositoryQueryService {
 
 	/** The KPI tiles of the dashboard, computed over all repositories in pages of 100. */
 	public RepositoryStatsDTO stats() {
-		long total = repositories.count();
+		UUID userId = currentUser.id().orElse(null);
+		long total = userId == null ? repositories.countByOwnerUserIdIsNull() : repositories.countByOwnerUserId(userId);
 		long analyzed = 0;
 		long indexed = 0;
 		Long open = null;
 		int page = 0;
 		while (true) {
-			var batch = repositories.findAll(PageRequest.of(page++, 100, Sort.by("id")));
+			var batch = visible(PageRequest.of(page++, 100, Sort.by("id")));
 			Map<UUID, RepositorySummaryDTO> summaryById = summaries
 				.summarize(batch.getContent().stream().map(TrackedRepository::getId).toList());
 			for (RepositorySummaryDTO summary : summaryById.values()) {
@@ -97,7 +105,8 @@ public class RepositoryQueryService {
 				break;
 			}
 		}
-		long active = runs.countByStatusIn(List.of(RunStatus.QUEUED, RunStatus.INGESTING, RunStatus.ANALYZING));
+		List<RunStatus> inFlight = List.of(RunStatus.QUEUED, RunStatus.INGESTING, RunStatus.ANALYZING);
+		long active = userId == null ? runs.countByStatusIn(inFlight) : runs.countByOwnerAndStatusIn(userId, inFlight);
 		return new RepositoryStatsDTO(total, analyzed, indexed, open, active);
 	}
 
@@ -112,6 +121,13 @@ public class RepositoryQueryService {
 		}
 		var result = snapshots.findByRepositoryIdOrderByCreatedAtDesc(repositoryId, PageRequest.of(page, size));
 		return PageResponse.from(result, this::toSnapshotDto);
+	}
+
+	/** The repositories the caller may see: their own, or the shared ones when the login is off. */
+	private Page<TrackedRepository> visible(Pageable pageable) {
+		return currentUser.id()
+			.map(id -> repositories.findByOwnerUserId(id, pageable))
+			.orElseGet(() -> repositories.findByOwnerUserIdIsNull(pageable));
 	}
 
 	private RepositoryDTO toRepositoryDto(TrackedRepository repository, RepositorySummaryDTO summary) {

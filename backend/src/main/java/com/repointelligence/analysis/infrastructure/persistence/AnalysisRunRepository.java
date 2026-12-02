@@ -52,6 +52,14 @@ public interface AnalysisRunRepository extends JpaRepository<AnalysisRun, UUID> 
 	/** Queued + running job cap. */
 	long countByStatusIn(Collection<RunStatus> statuses);
 
+	/** Runs of one user's repositories that are in one of the given states. */
+	@Query("select count(r) from AnalysisRun r where r.snapshot.repository.ownerUserId = :userId and r.status in :statuses")
+	long countByOwnerAndStatusIn(@Param("userId") UUID userId, @Param("statuses") Collection<RunStatus> statuses);
+
+	/** Runs one user requested since the given instant (the daily limit). */
+	@Query("select count(r) from AnalysisRun r where r.snapshot.repository.ownerUserId = :userId and r.requestedAt >= :since")
+	long countByOwnerRequestedSince(@Param("userId") UUID userId, @Param("since") java.time.Instant since);
+
 	/** Snapshots that currently have a run in one of the given states (their workspaces are in use). */
 	@Query("select distinct r.snapshot.id from AnalysisRun r where r.status in :statuses")
 	Set<UUID> findSnapshotIdsByStatusIn(@Param("statuses") Collection<RunStatus> statuses);
